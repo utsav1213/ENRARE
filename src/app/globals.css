@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #141414;
+  --color-muted: #5f5f5f;
+  --color-line: #d9d9d9;
+  --color-tile: #fafafa;
+  --color-notice: #dedede;
+  --font-sans: var(--font-jost), "Futura", Arial, sans-serif;
+  --font-logo: var(--font-bodoni), "Didot", serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 130px;
+  }
+  body {
+    color: var(--color-ink);
+    background: #fff;
+    letter-spacing: 0.02em;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility link-underline {
+  display: inline-block;
+  border-bottom: 1px solid var(--color-ink);
+  padding-bottom: 6px;
+  letter-spacing: 0.06em;
+}
+
+@utility btn-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-ink);
+  color: #fff;
+  text-transform: uppercase;
+  font-size: 15px;
+  padding: 13px 32px;
+  transition: background 0.2s;
+  &:hover {
+    background: #3a3a3a;
+  }
+}
+
+/* Second photo and wishlist heart fade in over a product tile. */
+@utility tile-reveal {
+  transition: opacity 0.3s;
+  @media (hover: hover) {
+    opacity: 0;
+    .group:hover &,
+    .group:focus-within &,
+    &[aria-pressed="true"] {
+      opacity: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
