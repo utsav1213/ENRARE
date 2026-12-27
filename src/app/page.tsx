@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Carousel } from "@/components/carousel";
+import { HeroSlider, type HeroSlide } from "@/components/hero-slider";
 import { Icon } from "@/components/icons";
 import { ProductPhoto } from "@/components/product-photo";
 import { productPrice } from "@/lib/format";
@@ -8,6 +9,13 @@ import { getProductsBySlugs } from "@/server/products";
 
 const scene = (name: string) => `/placeholder/scenes/${name}.webp`;
 
+/** Homepage banner. Add, remove or reorder slides here. */
+const heroSlides: HeroSlide[] = [
+  { image: scene("water-lily"), title: "Flora", text: "A modern symbol of quiet strength", action: "Discover the collection", href: "/jewellery/flora" },
+  { image: scene("band-yellow-night1800"), title: "Relic", text: "Sculpted gold, set with diamonds", action: "Discover the collection", href: "/jewellery/relic" },
+  { image: scene("blush-ring"), title: "The gift edit", text: "Pieces chosen for giving", action: "Shop gifts", href: "/jewellery/gifts" },
+  { image: scene("solitaire-white-night1400"), title: "Engagement rings", text: "A single diamond, held to the light", action: "Shop engagement rings", href: "/jewellery/engagement-rings" },
+];
 const looks = [
   { image: scene("pearls"), alt: "Woman wearing a pearl necklace", label: "Shop the look", href: "/jewellery/necklaces" },
   { image: scene("flower-white-night1100"), alt: "Flora diamond ring against a night sky", label: "Shop jewellery", href: "/jewellery/fine-jewellery" },
@@ -46,9 +54,7 @@ export default async function HomePage() {
     <>
       <h1 className="sr-only">ENRARE fine diamond jewellery</h1>
 
-      <Link href="/jewellery/flora" className="relative block h-[58dvh] min-h-[420px] lg:h-[810px]" aria-label="Discover the Flora collection">
-        <Image src={scene("water-lily")} alt="" fill preload sizes="100vw" className="object-cover" />
-      </Link>
+      <HeroSlider slides={heroSlides} />
 
       <section className="px-4 pb-20 pt-9 text-center lg:pb-24">
         <p className="uppercase">Gifts</p>

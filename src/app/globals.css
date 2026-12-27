@@ -10,6 +10,28 @@
   --font-logo: var(--font-bodoni), "Didot", serif;
 }
 
+@theme {
+  --animate-slide-in-right: slide-in-right 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-in-left: slide-in-left 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-out-left: slide-out-left 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-out-right: slide-out-right 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+
+  @keyframes slide-in-right {
+    from { transform: translateX(100%); }
+  }
+  @keyframes slide-in-left {
+    from { transform: translateX(-100%); }
+  }
+  @keyframes slide-out-left {
+    from { visibility: visible; }
+    to { visibility: visible; transform: translateX(-100%); }
+  }
+  @keyframes slide-out-right {
+    from { visibility: visible; }
+    to { visibility: visible; transform: translateX(100%); }
+  }
+}
+
 @layer base {
   html {
     scroll-padding-top: 130px;
@@ -85,6 +107,7 @@
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }
