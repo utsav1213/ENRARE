@@ -45,7 +45,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Featured collections"
-      className="relative h-[58dvh] min-h-[420px] touch-pan-y overflow-hidden bg-ink lg:h-[810px] lg:max-h-[calc(100dvh-146px)]"
+      className="relative h-[50dvh] min-h-[380px] touch-pan-y overflow-hidden bg-ink lg:h-[640px] lg:max-h-[calc(100dvh-146px)]"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
@@ -66,10 +66,10 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
         <div key={slide.href} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== current} className={`absolute inset-0 ${animation(i)}`}>
           <Link href={slide.href} draggable={false} className="group block h-full text-white">
             {/* On phones the photo ends higher up, so the text below doesn't cover the piece. */}
-            <span className="absolute inset-x-0 bottom-[24%] top-0 lg:bottom-0">
-              <Image src={slide.image} alt="" fill preload={i === 0} sizes="(min-width: 1024px) 100vw, 200vw" draggable={false} className="object-cover" />
+            <span className="absolute inset-x-0 bottom-[32%] top-0 lg:bottom-0">
+              <Image src={slide.image} alt="" fill preload={i === 0} sizes="(min-width: 1024px) 100vw, 200vw" draggable={false} className="object-cover object-[50%_35%]" />
             </span>
-            <span className="absolute inset-0 bg-gradient-to-t from-ink from-[24%] to-transparent to-50% lg:bg-gradient-to-tr lg:from-black/70 lg:from-0%" />
+            <span className="absolute inset-0 bg-gradient-to-t from-ink from-[32%] to-transparent to-55% lg:bg-gradient-to-tr lg:from-black/70 lg:from-0%" />
             <span className="absolute inset-x-0 bottom-14 px-6 text-center lg:bottom-16 lg:right-auto lg:max-w-[33%] lg:pl-24 lg:pr-0 lg:text-left">
               <span className="block text-[28px] uppercase leading-tight tracking-normal lg:text-[44px]">{slide.title}</span>
               <span className="mt-1 block font-light lg:text-lg">{slide.text}</span>
