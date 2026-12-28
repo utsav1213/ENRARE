@@ -4,8 +4,6 @@ import { Carousel } from "@/components/carousel";
 import { HeroSlider, type HeroSlide } from "@/components/hero-slider";
 import { Icon } from "@/components/icons";
 import { ProductPhoto } from "@/components/product-photo";
-import { productPrice } from "@/lib/format";
-import { getProductsBySlugs } from "@/server/products";
 
 const scene = (name: string) => `/placeholder/scenes/${name}.webp`;
 
@@ -20,40 +18,27 @@ const heroSlides: HeroSlide[] = [
   { ...banner("sketchbook"), title: "From sketch to gold", text: "See how each piece begins", action: "Discover our world", href: "/info/world-of-enrare", textPosition: "left" },
   { ...banner("navy"), title: "Diamond rings", text: "White, yellow and rose gold", action: "Shop rings", href: "/jewellery/rings", textPosition: "right" },
 ];
-const looks = [
-  { image: scene("pearls"), alt: "Woman wearing a pearl necklace", label: "Shop the look", href: "/jewellery/necklaces" },
-  { image: scene("flower-white-night1100"), alt: "Flora diamond ring against a night sky", label: "Shop jewellery", href: "/jewellery/fine-jewellery" },
+const photos = (name: string) => ({ images: [`/placeholder/iconic/${name}.webp`, `/placeholder/iconic/${name}-turned.webp`] });
+
+/** These pieces have no product page yet, so each one opens its category. */
+const iconic = [
+  { ...photos("marquise-ring"), name: "Marquise Solitaire Ring", href: "/jewellery/engagement-rings" },
+  { ...photos("leaf-earrings"), name: "Leaf Hoop Earrings", href: "/jewellery/earrings" },
+  { ...photos("vintage-marquise-ring"), name: "Vintage Marquise Ring", href: "/jewellery/engagement-rings" },
+  { ...photos("three-stone-ring"), name: "Three-Stone Twist Ring", href: "/jewellery/engagement-rings" },
+  { ...photos("blue-stone-band"), name: "Blue Stone Band", href: "/jewellery/rings" },
+  { ...photos("blue-stone-earrings"), name: "Blue Stone Earrings", href: "/jewellery/earrings" },
 ];
-const collections = [
-  { image: scene("rings-on-flowers"), name: "Classics", href: "/jewellery/classics" },
-  { image: scene("band-rose-night1100"), name: "Relic", href: "/jewellery/relic" },
-  { image: scene("white-lily"), name: "Flora", href: "/jewellery/flora" },
+const looks = [
+  { image: "/placeholder/looks/portrait.webp", alt: "Woman wearing a gold and diamond necklace, ring and bracelets", label: "Shop the look", href: "/jewellery/fine-jewellery" },
+  { image: "/placeholder/looks/telephone-booth.webp", alt: "Two diamond bands beside a red telephone booth at night", label: "Shop jewellery", href: "/jewellery/rings" },
 ];
 const bridal = [
   { image: scene("solitaire-white-night1400"), name: "Engagement Rings", href: "/jewellery/engagement-rings" },
   { image: scene("eternity-rose-night1400"), name: "Eternity Bands", href: "/jewellery/eternity-bands" },
 ];
 
-export default async function HomePage() {
-  const [iconic, gifts] = await Promise.all([
-    getProductsBySlugs([
-      "flora-stud-earrings-white-gold",
-      "flora-diamond-necklace-white-gold",
-      "flora-diamond-ring-rose-gold",
-      "relic-diamond-bangle-white-gold",
-      "relic-large-band-yellow-gold",
-      "dew-line-bracelet-yellow-gold",
-      "classic-solitaire-ring-white-gold",
-      "dew-drop-pendant-rose-gold",
-    ]),
-    getProductsBySlugs([
-      "dew-riviere-necklace-white-gold",
-      "classic-hoop-earrings-white-gold",
-      "flora-diamond-necklace-rose-gold",
-      "classic-diamond-studs-white-gold",
-    ]),
-  ]);
-
+export default function HomePage() {
   return (
     <>
       <h1 className="sr-only">ENRARE fine diamond jewellery</h1>
@@ -68,10 +53,9 @@ export default async function HomePage() {
 
       <Carousel title="Iconic pieces" itemClass="w-full sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-48px)/4)]">
         {iconic.map((p) => (
-          <Link key={p.id} href={`/product/${p.slug}`} className="group block">
+          <Link key={p.name} href={p.href} className="group block">
             <ProductPhoto images={p.images} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
             <span className="mt-4 block px-0.5 lg:px-2.5">{p.name}</span>
-            <span className="mt-2 block px-0.5 lg:px-2.5">{productPrice(p)}</span>
           </Link>
         ))}
       </Carousel>
@@ -85,39 +69,7 @@ export default async function HomePage() {
         ))}
       </section>
 
-      <div className="mt-20 lg:mt-24">
-        <Carousel title="Our Jewellery Collections" itemClass="w-full md:w-[calc((100%-32px)/3)]">
-          {collections.map((c) => (
-            <Link key={c.name} href={c.href} className="block text-center">
-              <Image src={c.image} alt="" width={900} height={900} sizes="(min-width: 768px) 33vw, 100vw" className="aspect-square w-full object-cover" />
-              <span className="mt-4 block text-[22px] tracking-wide">{c.name}</span>
-            </Link>
-          ))}
-        </Carousel>
-      </div>
-
-      <section className="mt-20 px-4 lg:mt-24 lg:px-5">
-        <h2 className="text-[26px] leading-tight tracking-wide lg:text-[34px]">Gifts for Her</h2>
-        <p className="mt-1 max-w-[690px] font-light leading-snug lg:text-lg">From the first glimpse to the moment she unwraps her gift, discover diamond creations to make her festive season truly unforgettable.</p>
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          <Link href="/jewellery/gifts" aria-label="Shop gifts" className="relative block aspect-[4/5] md:aspect-[3/4]">
-            <Image src={scene("blush-ring")} alt="Rose-toned diamond ring" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[60%_50%]" />
-          </Link>
-          <ul className="grid grid-cols-2 gap-4">
-            {gifts.map((p) => (
-              <li key={p.id}>
-                <Link href={`/product/${p.slug}`} className="group block text-center">
-                  <ProductPhoto images={p.images} sizes="(min-width: 768px) 25vw, 50vw" />
-                  <span className="mt-2 block text-[13px] uppercase leading-snug">{p.name}</span>
-                  <span className="mt-2 block text-xs uppercase text-muted">{productPrice(p)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="mt-20 px-4 pb-24 lg:px-5">
+      <section className="mt-20 px-4 pb-24 lg:mt-24 lg:px-5">
         <h2 className="mb-9 text-[26px] leading-tight tracking-wide lg:text-[34px]">Solitaire &amp; Engagement</h2>
         <div className="grid gap-x-5 gap-y-12 md:grid-cols-2">
           {bridal.map((b) => (

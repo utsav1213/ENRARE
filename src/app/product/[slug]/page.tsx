@@ -34,7 +34,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     <>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,922fr)_minmax(0,400fr)] lg:gap-10 lg:px-10 lg:pt-10">
         <ProductGallery item={toSaved(product)} images={product.images} />
-        <div className="px-4 lg:sticky lg:top-[140px] lg:self-start lg:px-0">
+        <div className="px-4 lg:sticky lg:top-[100px] lg:self-start lg:px-0">
           <Breadcrumb links={[{ label: "Home", href: "/" }, { label: "Fine Jewellery", href: "/jewellery/fine-jewellery" }, { label: collection, href: `/jewellery/${product.collection}` }]} />
           <p className="mt-5 text-xs uppercase">{collection}</p>
           <h1 className="mt-1 text-[26px] uppercase leading-tight tracking-normal">{product.name}</h1>

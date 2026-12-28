@@ -62,7 +62,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Featured collections"
-      className="relative h-[50dvh] min-h-[380px] touch-pan-y overflow-hidden bg-ink lg:aspect-[2.56] lg:h-auto lg:max-h-[calc(100dvh-146px)] lg:min-h-0"
+      className="relative h-[50dvh] min-h-[380px] touch-pan-y overflow-hidden bg-ink lg:aspect-[2.56] lg:h-auto lg:max-h-[calc(100dvh-108px)] lg:min-h-0"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}

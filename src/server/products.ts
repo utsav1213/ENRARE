@@ -16,14 +16,6 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   return products.find((p) => p.slug === slug) ?? null;
 }
 
-export async function getProductsBySlugs(slugs: string[]): Promise<Product[]> {
-  return slugs.map((slug) => {
-    const product = products.find((p) => p.slug === slug);
-    if (!product) throw new Error(`Unknown product slug: ${slug}`);
-    return product;
-  });
-}
-
 export async function getProductsForListing(listing: Listing): Promise<Product[]> {
   return products.filter(listing.match);
 }

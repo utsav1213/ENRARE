@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 - `src/server/`: the only code that reads or writes data. Replace these functions when moving to Supabase.
 - `src/app/api/`: local API (`/api/products`, `/api/products/[slug]`, `/api/newsletter`)
 - `src/lib/listings.ts`: category and collection pages
-- `src/lib/navigation.ts`: menu and footer links
+- `src/lib/navigation.ts`: phone menu and footer links
 - `public/placeholder/`: temporary images, see `CREDITS.md`
 
 The bag and wishlist are stored in the visitor's browser. Newsletter sign-ups go to `.data/newsletter.jsonl`, which is not committed.
