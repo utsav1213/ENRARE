@@ -9,12 +9,16 @@ import { getProductsBySlugs } from "@/server/products";
 
 const scene = (name: string) => `/placeholder/scenes/${name}.webp`;
 
+const banner = (name: string) => ({ image: `/placeholder/banners/${name}.webp`, phoneImage: `/placeholder/banners/${name}-phone.webp` });
+
 /** Homepage banner. Add, remove or reorder slides here. */
 const heroSlides: HeroSlide[] = [
-  { image: scene("water-lily"), title: "Flora", text: "A modern symbol of quiet strength", action: "Discover the collection", href: "/jewellery/flora" },
-  { image: scene("band-yellow-night1800"), title: "Relic", text: "Sculpted gold, set with diamonds", action: "Discover the collection", href: "/jewellery/relic" },
-  { image: scene("blush-ring"), title: "The gift edit", text: "Pieces chosen for giving", action: "Shop gifts", href: "/jewellery/gifts" },
-  { image: scene("solitaire-white-night1400"), title: "Engagement rings", text: "A single diamond, held to the light", action: "Shop engagement rings", href: "/jewellery/engagement-rings" },
+  { ...banner("forever"), title: "Forever starts here", text: "Diamond engagement rings to suit every style", action: "Shop engagement rings", href: "/jewellery/engagement-rings", textPosition: "in-image" },
+  { ...banner("portrait"), title: "Fine jewellery", text: "Made to be worn every day", action: "Shop jewellery", href: "/jewellery/fine-jewellery", textPosition: "left" },
+  { ...banner("custom"), title: "Custom jewellery", text: "A piece that’s uniquely yours", action: "Start your design", href: "/info/book-an-appointment", textPosition: "in-image" },
+  { ...banner("bridal"), title: "Make your mark", text: "Engagement and bridal jewellery", action: "Discover engagement", href: "/jewellery/engagement-bridal", textPosition: "in-image" },
+  { ...banner("sketchbook"), title: "From sketch to gold", text: "See how each piece begins", action: "Discover our world", href: "/info/world-of-enrare", textPosition: "left" },
+  { ...banner("navy"), title: "Diamond rings", text: "White, yellow and rose gold", action: "Shop rings", href: "/jewellery/rings", textPosition: "right" },
 ];
 const looks = [
   { image: scene("pearls"), alt: "Woman wearing a pearl necklace", label: "Shop the look", href: "/jewellery/necklaces" },
