@@ -4,10 +4,10 @@
  *
  *   node --env-file=.env.local --experimental-strip-types scripts/add-sample-data.mts
  */
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { hashPassword } from "../src/server/password.ts";
+import { hashPassword, newPassword } from "../src/server/password.ts";
 
 const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
 const must = <T,>(r: { data: T; error: { message: string } | null }) => {
@@ -40,9 +40,7 @@ await Promise.all(
   }),
 );
 
-const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const part = () => Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join("");
-const password = `${part()}-${part()}-${part()}`;
+const password = newPassword();
 const mobile = "1000000001"; // Not a real Indian mobile number.
 must(
   await db.from("customers").upsert(

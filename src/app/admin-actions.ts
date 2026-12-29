@@ -3,9 +3,10 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as catalogue from "@/server/admin-catalogue";
+import * as customers from "@/server/admin-customers";
 import { loginAdmin, logoutAdmin } from "@/server/auth";
 
-/** Every catalogue function checks for the admin itself. */
+/** Every function called here checks for the admin itself. */
 async function thenRefresh(work: Promise<string | null>) {
   const error = await work;
   if (!error) refresh();
@@ -45,4 +46,24 @@ export async function setDesignHiddenAction(id: string, hidden: boolean) {
 
 export async function deleteDesignAction(id: string) {
   return thenRefresh(catalogue.deleteDesign(id));
+}
+
+export async function createCustomerAction(name: string, mobile: string, minutes: number | null) {
+  const result = await customers.createCustomer(name, mobile, minutes);
+  if (!("error" in result)) refresh();
+  return result;
+}
+
+export async function newPasswordAction(id: string, minutes: number | null | undefined) {
+  const result = await customers.resetPassword(id, minutes);
+  if (!("error" in result)) refresh();
+  return result;
+}
+
+export async function setAccessTimeAction(id: string, minutes: number | null) {
+  return thenRefresh(customers.setAccessTime(id, minutes));
+}
+
+export async function deleteCustomerAction(id: string) {
+  return thenRefresh(customers.deleteCustomer(id));
 }

@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 
 const COST = 2 ** 15;
 
@@ -6,6 +6,13 @@ function derive(password: string, salt: Buffer, cost: number): Promise<Buffer> {
   return new Promise((resolve, reject) =>
     scrypt(password, salt, 32, { N: cost, r: 8, p: 1, maxmem: 256 * cost * 8 }, (error, key) => (error ? reject(error) : resolve(key))),
   );
+}
+
+/** Like K7QM-3XPD-W9RT. Leaves out letters that look alike, such as O and 0. */
+export function newPassword() {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const part = () => Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join("");
+  return `${part()}-${part()}-${part()}`;
 }
 
 /** One-way: the password cannot be read back from the result. */

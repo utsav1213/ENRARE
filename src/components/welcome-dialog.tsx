@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Icon } from "./icons";
 
@@ -8,8 +9,11 @@ const KEY = "enrare-welcomed";
 
 export function WelcomeDialog() {
   const ref = useRef<HTMLDialogElement>(null);
+  // Customers opening their private link go straight to the login form.
+  const isHome = usePathname() === "/";
 
   useEffect(() => {
+    if (!isHome) return;
     try {
       if (localStorage.getItem(KEY)) return;
     } catch {
@@ -17,7 +21,7 @@ export function WelcomeDialog() {
     }
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+  }, [isHome]);
 
   const remember = () => {
     try {

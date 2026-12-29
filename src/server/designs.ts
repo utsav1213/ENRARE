@@ -14,6 +14,9 @@ type Row = {
   diamond_ct: number; image_path: string | null; updated_at: string; is_active: boolean; categories: Category;
 };
 
+/** The version changes with every edit, so browsers never show an old photo. */
+export const photoUrl = (row: Pick<Row, "id" | "image_path" | "updated_at">) => row.image_path && `/api/designs/${row.id}/photo?v=${Date.parse(row.updated_at)}`;
+
 const toDesign = (row: Row): Design => ({
   id: row.id,
   code: row.code,
@@ -21,7 +24,7 @@ const toDesign = (row: Row): Design => ({
   category: row.categories,
   gold: { "9K": row.weight_9k, "14K": row.weight_14k, "18K": row.weight_18k },
   diamond: row.diamond_ct,
-  photo: row.image_path && `/api/designs/${row.id}/photo?v=${Date.parse(row.updated_at)}`,
+  photo: photoUrl(row),
 });
 
 /** Everything a logged-in customer may see. Anyone else is sent to the login page. */

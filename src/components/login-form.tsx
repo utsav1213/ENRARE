@@ -7,19 +7,22 @@ import { loginAction } from "@/app/actions";
 const inputClass = "mt-1.5 w-full border border-ink/40 px-4 py-3 outline-none focus:border-ink";
 
 /** Customers cannot sign up: the admin creates every account. */
-export function LoginForm() {
+export function LoginForm({ mobile, welcome }: { mobile?: string; welcome?: string }) {
   const [state, action, pending] = useActionState(loginAction, null);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <>
       <h1 className="text-[30px] leading-tight tracking-normal lg:text-[38px]">Private Catalogue</h1>
-      <p className="mb-8 mt-2 font-light text-muted">Log in with the details we sent you on WhatsApp.</p>
+      <p className="mb-8 mt-2 font-light text-muted">
+        {welcome && <span className="block font-normal text-ink">{welcome}</span>}
+        Log in with the details we sent you on WhatsApp.
+      </p>
 
       <form action={action} className="space-y-5">
         <label className="block">
           Mobile number
-          <input required type="tel" name="mobile" autoComplete="username" maxLength={30} defaultValue={state?.mobile} className={inputClass} />
+          <input required type="tel" name="mobile" autoComplete="username" maxLength={30} defaultValue={state?.mobile ?? mobile} className={inputClass} />
         </label>
         <div>
           <div className="flex items-baseline justify-between">

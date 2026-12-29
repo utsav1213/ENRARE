@@ -14,18 +14,21 @@ const SESSION_DAYS = 7;
 const ADMIN_HOURS = 12;
 
 export type Customer = { id: string; businessName: string; mobile: string };
-type Access = { expires_at: string | null; revoked_at: string | null };
+export type Access = { expires_at: string | null; revoked_at: string | null };
 
 /** Only this hash is stored, so a copy of the database cannot be used to log in. */
 const hashToken = (token: string) => createHmac("sha256", sessionSecret).update(token).digest("hex");
 
-const hasAccess = (c: Access) => !c.revoked_at && (!c.expires_at || new Date(c.expires_at) > new Date());
+export const hasAccess = (c: Access) => !c.revoked_at && (!c.expires_at || new Date(c.expires_at) > new Date());
 
 export async function allowAttempt(key: string, max: number, minutes: number) {
   const { data, error } = await db.rpc("allow_attempt", { p_key: key, p_max: max, p_minutes: minutes });
   if (error) throw new Error(`Could not check the attempt limit: ${error.message}`);
   return data === true;
 }
+
+/** Private links are stored as a hash too, so they cannot be copied from the database. */
+export const hashLink = (code: string) => hashToken(`link:${code}`);
 
 async function visitorIp() {
   return ((await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown").slice(0, 64);
@@ -45,6 +48,27 @@ async function endSession(cookie: string, hash: (token: string) => string, sameS
     if (error) throw new Error(`Could not end the session: ${error.message}`);
   }
   jar.set(cookie, "", { httpOnly: true, secure: live, sameSite, path: "/", maxAge: 0 });
+}
+
+/** Only failed tries should count, so a correct login or a new password starts again from zero. */
+async function forgetAttempts(key: string) {
+  const { error } = await db.from("login_attempts").delete().eq("key", key);
+  if (error) console.error(`Could not clear login attempts: ${error.message}`);
+}
+
+/**
+ * Many phones can share one internet address through their mobile network. A
+ * correct login takes back its own try, without erasing wrong tries by others.
+ */
+async function takeBackAttempt(key: string) {
+  const { data } = await db.from("login_attempts").select("id").eq("key", key).order("id", { ascending: false }).limit(1).maybeSingle<{ id: number }>();
+  if (data) await db.from("login_attempts").delete().eq("id", data.id);
+}
+
+/** For a customer who was locked out and then got a new password. */
+export async function unlockLogin(mobile: string) {
+  const { error } = await db.from("login_attempts").delete().or(`key.eq.login:${mobile},key.like.login:${mobile}:*`);
+  if (error) console.error(`Could not unlock the login: ${error.message}`);
 }
 
 /** Customers type their number in many ways: +91 98765 43210, 098765 43210... */
@@ -81,6 +105,7 @@ export async function loginCustomer(mobileInput: string, password: string): Prom
   unknownCustomerHash ??= hashPassword(randomBytes(16).toString("hex"));
   const correct = await verifyPassword(password, customer?.password_hash ?? (await unknownCustomerHash));
   if (!customer || !correct) return wrong;
+  await Promise.all([forgetAttempts(`login:${mobile}:${ip}`), takeBackAttempt(`login:${mobile}`), takeBackAttempt(`login-ip:${ip}`)]);
   if (!hasAccess(customer)) return "Your access has ended. Please contact us for a new link.";
 
   const token = randomBytes(32).toString("base64url");
@@ -137,6 +162,7 @@ export async function loginAdmin(username: string, password: string): Promise<st
   const nameOk = same(username, setting("ADMIN_USERNAME"));
   const passwordOk = same(password, adminPassword);
   if (!nameOk || !passwordOk) return "The username or password is not correct.";
+  await forgetAttempts(`admin:${ip}`);
 
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + ADMIN_HOURS * 3_600_000);
