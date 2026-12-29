@@ -3,6 +3,7 @@ const shop = (label: string, slug: string): NavLink => ({ label, href: `/jewelle
 const info = (label: string, slug: string): NavLink => ({ label, href: `/info/${slug}` });
 
 export const serviceNav: NavLink[] = [
+  { label: "Login", href: "/login" },
   info("Locate a Store", "stores"),
   info("Book an Appointment", "book-an-appointment"),
   { label: "Wishlist", href: "/wishlist" },
@@ -20,7 +21,6 @@ export const legalNav: NavLink[] = [info("Terms & Conditions", "terms"), info("P
 
 /** Placeholder pages: their real copy comes from the client. */
 export const infoPages: Record<string, string> = {
-  account: "My Account",
   ...Object.fromEntries(
     [...footerNav.flatMap((g) => g.links), ...legalNav, ...serviceNav]
       .filter((l) => l.href.startsWith("/info/"))

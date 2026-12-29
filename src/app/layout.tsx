@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import { Bodoni_Moda, Jost } from "next/font/google";
-import { Footer } from "@/components/footer";
-import { Header } from "@/components/header";
-import { WelcomeDialog } from "@/components/welcome-dialog";
 import "./globals.css";
 
 const jost = Jost({ variable: "--font-jost", subsets: ["latin"] });
@@ -20,12 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="sr-only z-50 bg-white p-4 focus:not-sr-only focus:absolute">
           Skip to main content
         </a>
-        <Header />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <Footer />
-        <WelcomeDialog />
+        {children}
       </body>
     </html>
   );

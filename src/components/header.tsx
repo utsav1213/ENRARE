@@ -48,7 +48,7 @@ export function Header() {
             <Link href="/info/stores" className="hidden items-center gap-1.5 lg:flex"><Icon name="pin" /> Stores</Link>
             <Link href="/info/contact" className="hidden items-center gap-1.5 lg:flex"><Icon name="bell" /> Contact Us</Link>
             <Link href="/wishlist" aria-label="Wishlist" className="hidden lg:block"><Icon name="heart" /></Link>
-            <Link href="/info/account" aria-label="My account"><Icon name="user" /></Link>
+            <Link href="/login" className="flex items-center gap-1.5"><Icon name="user" /> <span className="max-lg:sr-only">Login</span></Link>
             <Link href="/bag" aria-label={`Shopping bag, ${count} ${count === 1 ? "item" : "items"}`} className="relative">
               <Icon name="bag" />
               {count > 0 && (

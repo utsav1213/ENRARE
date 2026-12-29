@@ -1,0 +1,107 @@
+import "server-only";
+import { createHmac, randomBytes } from "node:crypto";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { db, sessionSecret } from "./db";
+import { hashPassword, verifyPassword } from "./password";
+
+const live = process.env.NODE_ENV === "production";
+// The __Host- prefix makes browsers refuse this cookie unless it is secure.
+const COOKIE = live ? "__Host-enrare-customer" : "enrare-customer";
+const SESSION_DAYS = 7;
+
+export type Customer = { id: string; businessName: string; mobile: string };
+type Access = { expires_at: string | null; revoked_at: string | null };
+
+/** Only this hash is stored, so a copy of the database cannot be used to log in. */
+const hashToken = (token: string) => createHmac("sha256", sessionSecret).update(token).digest("hex");
+
+const hasAccess = (c: Access) => !c.revoked_at && (!c.expires_at || new Date(c.expires_at) > new Date());
+
+export async function allowAttempt(key: string, max: number, minutes: number) {
+  const { data, error } = await db.rpc("allow_attempt", { p_key: key, p_max: max, p_minutes: minutes });
+  if (error) throw new Error(`Could not check the attempt limit: ${error.message}`);
+  return data === true;
+}
+
+/** Customers type their number in many ways: +91 98765 43210, 098765 43210... */
+export function cleanMobile(input: string) {
+  const digits = input.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+let unknownCustomerHash: Promise<string> | undefined;
+
+/** Returns an error message, or null once the customer is logged in. */
+export async function loginCustomer(mobileInput: string, password: string): Promise<string | null> {
+  const wrong = "The mobile number or password is not correct.";
+  const mobile = cleanMobile(mobileInput);
+  if (!/^\d{10,15}$/.test(mobile) || !password || password.length > 200) return wrong;
+
+  const ip = ((await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown").slice(0, 64);
+  const allowed =
+    (await allowAttempt(`login-ip:${ip}`, 40, 15)) &&
+    (await allowAttempt(`login:${mobile}:${ip}`, 6, 15)) &&
+    (await allowAttempt(`login:${mobile}`, 20, 15));
+  if (!allowed) return "Too many attempts. Please wait 15 minutes and try again.";
+
+  const { data: customer, error } = await db
+    .from("customers")
+    .select("id, password_hash, expires_at, revoked_at")
+    .eq("mobile", mobile)
+    .maybeSingle<Access & { id: string; password_hash: string }>();
+  if (error) throw new Error(`Could not look up the customer: ${error.message}`);
+
+  // Unknown numbers do the same work, so response time does not reveal who is a customer.
+  unknownCustomerHash ??= hashPassword(randomBytes(16).toString("hex"));
+  const correct = await verifyPassword(password, customer?.password_hash ?? (await unknownCustomerHash));
+  if (!customer || !correct) return wrong;
+  if (!hasAccess(customer)) return "Your access has ended. Please contact us for a new link.";
+
+  const token = randomBytes(32).toString("base64url");
+  let expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  if (customer.expires_at && new Date(customer.expires_at) < expires) expires = new Date(customer.expires_at);
+
+  await db.from("sessions").delete().lt("expires_at", new Date().toISOString());
+  const { error: saveError } = await db
+    .from("sessions")
+    .insert({ token_hash: hashToken(token), role: "customer", customer_id: customer.id, expires_at: expires.toISOString() });
+  if (saveError) throw new Error(`Could not start the session: ${saveError.message}`);
+
+  (await cookies()).set(COOKIE, token, { httpOnly: true, secure: live, sameSite: "lax", path: "/", expires });
+  return null;
+}
+
+/** Checked against the database every time, so blocking a customer works at once. */
+export const getCustomer = cache(async (): Promise<Customer | null> => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const { data, error } = await db
+    .from("sessions")
+    .select("customers (id, business_name, mobile, expires_at, revoked_at)")
+    .eq("token_hash", hashToken(token))
+    .eq("role", "customer")
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle<{ customers: (Access & { id: string; business_name: string; mobile: string }) | null }>();
+  if (error) throw new Error(`Could not check the session: ${error.message}`);
+  const customer = data?.customers;
+  if (!customer || !hasAccess(customer)) return null;
+  return { id: customer.id, businessName: customer.business_name, mobile: customer.mobile };
+});
+
+export async function requireCustomer(): Promise<Customer> {
+  return (await getCustomer()) ?? redirect("/login");
+}
+
+export async function logoutCustomer() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (token) {
+    const { error } = await db.from("sessions").delete().eq("token_hash", hashToken(token));
+    if (error) throw new Error(`Could not end the session: ${error.message}`);
+  }
+  jar.set(COOKIE, "", { httpOnly: true, secure: live, sameSite: "lax", path: "/", maxAge: 0 });
+}
