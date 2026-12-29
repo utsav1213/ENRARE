@@ -30,5 +30,4 @@ node --env-file=.env.local --experimental-strip-types scripts/add-sample-data.mt
 - Set `SITE_URL` to the real `https` address: customer links use it.
 - Set a new `SESSION_SECRET` and an `ADMIN_PASSWORD` of at least 16 characters. Admin login stays off without one.
 - Delete the demo customer and sample designs.
-- Newsletter sign-ups are saved to the local file `.data/newsletter.jsonl`. Move them to Supabase.
-- Replace placeholder photos, and add a privacy policy (customer numbers and emails are stored).
+- Replace placeholder photos, and add a privacy policy (customer names and mobile numbers are stored).
