@@ -1,15 +1,17 @@
 import "server-only";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { db, sessionSecret } from "./db";
+import { db, sessionSecret, setting } from "./db";
 import { hashPassword, verifyPassword } from "./password";
 
 const live = process.env.NODE_ENV === "production";
 // The __Host- prefix makes browsers refuse this cookie unless it is secure.
 const COOKIE = live ? "__Host-enrare-customer" : "enrare-customer";
+const ADMIN_COOKIE = live ? "__Host-enrare-admin" : "enrare-admin";
 const SESSION_DAYS = 7;
+const ADMIN_HOURS = 12;
 
 export type Customer = { id: string; businessName: string; mobile: string };
 type Access = { expires_at: string | null; revoked_at: string | null };
@@ -23,6 +25,26 @@ export async function allowAttempt(key: string, max: number, minutes: number) {
   const { data, error } = await db.rpc("allow_attempt", { p_key: key, p_max: max, p_minutes: minutes });
   if (error) throw new Error(`Could not check the attempt limit: ${error.message}`);
   return data === true;
+}
+
+async function visitorIp() {
+  return ((await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown").slice(0, 64);
+}
+
+async function saveSession(row: { token_hash: string; role: "admin" | "customer"; customer_id: string | null; expires_at: string }) {
+  await db.from("sessions").delete().lt("expires_at", new Date().toISOString());
+  const { error } = await db.from("sessions").insert(row);
+  if (error) throw new Error(`Could not start the session: ${error.message}`);
+}
+
+async function endSession(cookie: string, hash: (token: string) => string, sameSite: "lax" | "strict") {
+  const jar = await cookies();
+  const token = jar.get(cookie)?.value;
+  if (token) {
+    const { error } = await db.from("sessions").delete().eq("token_hash", hash(token));
+    if (error) throw new Error(`Could not end the session: ${error.message}`);
+  }
+  jar.set(cookie, "", { httpOnly: true, secure: live, sameSite, path: "/", maxAge: 0 });
 }
 
 /** Customers type their number in many ways: +91 98765 43210, 098765 43210... */
@@ -41,7 +63,7 @@ export async function loginCustomer(mobileInput: string, password: string): Prom
   const mobile = cleanMobile(mobileInput);
   if (!/^\d{10,15}$/.test(mobile) || !password || password.length > 200) return wrong;
 
-  const ip = ((await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown").slice(0, 64);
+  const ip = await visitorIp();
   const allowed =
     (await allowAttempt(`login-ip:${ip}`, 40, 15)) &&
     (await allowAttempt(`login:${mobile}:${ip}`, 6, 15)) &&
@@ -65,12 +87,7 @@ export async function loginCustomer(mobileInput: string, password: string): Prom
   let expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   if (customer.expires_at && new Date(customer.expires_at) < expires) expires = new Date(customer.expires_at);
 
-  await db.from("sessions").delete().lt("expires_at", new Date().toISOString());
-  const { error: saveError } = await db
-    .from("sessions")
-    .insert({ token_hash: hashToken(token), role: "customer", customer_id: customer.id, expires_at: expires.toISOString() });
-  if (saveError) throw new Error(`Could not start the session: ${saveError.message}`);
-
+  await saveSession({ token_hash: hashToken(token), role: "customer", customer_id: customer.id, expires_at: expires.toISOString() });
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: live, sameSite: "lax", path: "/", expires });
   return null;
 }
@@ -96,12 +113,54 @@ export async function requireCustomer(): Promise<Customer> {
   return (await getCustomer()) ?? redirect("/login");
 }
 
-export async function logoutCustomer() {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) {
-    const { error } = await db.from("sessions").delete().eq("token_hash", hashToken(token));
-    if (error) throw new Error(`Could not end the session: ${error.message}`);
+export const logoutCustomer = () => endSession(COOKIE, hashToken, "lax");
+
+// Admin -----------------------------------------------------------------------
+
+/** Includes the password, so changing it in the settings logs every admin out. */
+const hashAdminToken = (token: string) => hashToken(`admin:${token}:${setting("ADMIN_PASSWORD")}`);
+
+const same = (a: string, b: string) => timingSafeEqual(Buffer.from(hashToken(a)), Buffer.from(hashToken(b)));
+
+/** Returns an error message, or null once the admin is logged in. */
+export async function loginAdmin(username: string, password: string): Promise<string | null> {
+  const ip = await visitorIp();
+  const allowed = (await allowAttempt(`admin:${ip}`, 6, 15)) && (await allowAttempt("admin", 60, 15));
+  if (!allowed) return "Too many attempts. Please wait 15 minutes and try again.";
+
+  const adminPassword = setting("ADMIN_PASSWORD");
+  const onThisComputer = new URL(setting("SITE_URL")).hostname === "localhost";
+  if (!onThisComputer && adminPassword.length < 16) {
+    console.error("ADMIN_PASSWORD must have at least 16 characters on the live site.");
+    return "Admin login is switched off until a stronger password is set.";
   }
-  jar.set(COOKIE, "", { httpOnly: true, secure: live, sameSite: "lax", path: "/", maxAge: 0 });
+  const nameOk = same(username, setting("ADMIN_USERNAME"));
+  const passwordOk = same(password, adminPassword);
+  if (!nameOk || !passwordOk) return "The username or password is not correct.";
+
+  const token = randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + ADMIN_HOURS * 3_600_000);
+  await saveSession({ token_hash: hashAdminToken(token), role: "admin", customer_id: null, expires_at: expires.toISOString() });
+  (await cookies()).set(ADMIN_COOKIE, token, { httpOnly: true, secure: live, sameSite: "strict", path: "/", expires });
+  return null;
 }
+
+export const isAdmin = cache(async (): Promise<boolean> => {
+  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (!token) return false;
+  const { data, error } = await db
+    .from("sessions")
+    .select("role")
+    .eq("token_hash", hashAdminToken(token))
+    .eq("role", "admin")
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new Error(`Could not check the session: ${error.message}`);
+  return data !== null;
+});
+
+export async function requireAdmin() {
+  if (!(await isAdmin())) redirect("/admin/login");
+}
+
+export const logoutAdmin = () => endSession(ADMIN_COOKIE, hashAdminToken, "strict");

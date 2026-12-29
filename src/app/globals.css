@@ -60,6 +60,12 @@
   }
 }
 
+/* No margin here: it also hides the web address browsers print on each page. */
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

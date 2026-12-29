@@ -14,6 +14,8 @@ export type Design = {
   photo: string | null;
 };
 
+export type AdminDesign = Design & { hidden: boolean };
+
 export const grams = (n: number) => `${n.toFixed(2)} g`;
 export const carats = (n: number) => `${n.toFixed(2)} ct`;
 

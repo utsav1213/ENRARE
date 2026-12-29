@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-GB" className={`${jost.variable} ${bodoni.variable} antialiased`}>
-      <body className="flex min-h-dvh flex-col font-sans">
+      <body className="flex min-h-dvh flex-col font-sans print:block">
         <a href="#main" className="sr-only z-50 bg-white p-4 focus:not-sr-only focus:absolute">
           Skip to main content
         </a>

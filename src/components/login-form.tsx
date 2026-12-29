@@ -38,6 +38,9 @@ export function LoginForm() {
         Access is by invitation only.{" "}
         <Link href="/info/contact" className="underline underline-offset-4">Contact us</Link>
       </p>
+      <p className="mt-2 text-center">
+        <Link href="/admin/login" className="inline-block p-3 underline underline-offset-4">Admin login</Link>
+      </p>
     </>
   );
 }

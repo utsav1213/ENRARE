@@ -2,11 +2,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-/** Selected design ids, saved on this device separately for each customer. */
+/** Selected design ids, saved on this device separately for each customer and the admin. */
 const EMPTY: string[] = [];
 const cache = new Map<string, string[]>();
 const listeners = new Set<() => void>();
-const keyFor = (customerId: string) => `enrare-selection:${customerId}`;
+const keyFor = (owner: string) => `enrare-selection:${owner}`;
+/** The designs the admin is collecting for a PDF. */
+export const ADMIN_SELECTION = "admin-pdf";
 
 function read(key: string): string[] {
   const known = cache.get(key);
@@ -36,8 +38,8 @@ function subscribe(notify: () => void) {
   };
 }
 
-export function useSelection(customerId: string) {
-  const key = keyFor(customerId);
+export function useSelection(owner: string) {
+  const key = keyFor(owner);
   const ids = useSyncExternalStore(subscribe, () => read(key), () => EMPTY);
   const save = useCallback((next: string[]) => {
     cache.set(key, next);

@@ -6,6 +6,7 @@ import { submitSelectionAction } from "@/app/actions";
 import { carats, grams, purities, totals, type Category, type Design, type Purity } from "@/lib/designs";
 import { useSelection } from "@/lib/selection-store";
 import { Icon } from "./icons";
+import { SelectionHeading, SelectionList } from "./selection-list";
 
 type Filters = { category: string | null; purity: Purity; maxGold: number | null; maxDiamond: number | null; search: string };
 const noFilters: Filters = { category: null, purity: "14K", maxGold: null, maxDiamond: null, search: "" };
@@ -38,9 +39,9 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
   const selectionPanel = <SelectionPanel selected={selected} toggle={toggle} onSubmit={askToSubmit} reference={reference} />;
 
   return (
-    <div className="lg:grid lg:grid-cols-[230px_1fr_300px] lg:gap-8 lg:px-10 lg:py-8">
-      <aside aria-label="Filters" className="hidden lg:sticky lg:top-[102px] lg:block lg:max-h-[calc(100dvh-126px)] lg:self-start lg:overflow-y-auto lg:pr-1">{filterPanel}</aside>
-      <details className="group border-b border-line px-4 lg:hidden">
+    <div className="lg:grid lg:grid-cols-[1fr_280px] lg:gap-x-8 lg:px-10 lg:pb-8 xl:grid-cols-[230px_1fr_300px] xl:pt-8">
+      <aside aria-label="Filters" className="hidden xl:sticky xl:top-[102px] xl:block xl:max-h-[calc(100dvh-126px)] xl:self-start xl:overflow-y-auto xl:pr-1">{filterPanel}</aside>
+      <details className="group border-b border-line px-4 lg:col-span-2 lg:mb-6 lg:px-0 xl:hidden">
         <summary className="flex list-none items-center justify-between py-3">
           Categories &amp; Filters
           <span className="transition-transform group-open:rotate-180"><Icon name="down" size={14} /></span>
@@ -63,7 +64,7 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
         {visible.length === 0 ? (
           <p className="bg-tile px-4 py-24 text-center font-light">{designs.length === 0 ? "New designs are coming soon." : "No designs match these filters."}</p>
         ) : (
-          <ul className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-2 md:grid-cols-3">
             {visible.map((d, i) => <DesignCard key={d.id} design={d} purity={filters.purity} selected={ids.includes(d.id)} onToggle={() => { setReference(null); toggle(d.id); }} eager={i < 3} />)}
           </ul>
         )}
@@ -110,8 +111,8 @@ function FilterPanel({ categories, designs, filters, change, reset }: { categori
   const diamondLimit = Math.max(1, Math.ceil(Math.max(0, ...designs.map((d) => d.diamond))));
 
   return (
-    <div className="space-y-8">
-      <div>
+    <div className="grid gap-8 md:max-xl:grid-cols-2 md:max-xl:gap-x-12">
+      <div className="md:max-xl:row-span-4">
         <h2 className="mb-2 uppercase">Categories</h2>
         <ul>
           {folders.map((c) => (
@@ -136,7 +137,7 @@ function FilterPanel({ categories, designs, filters, change, reset }: { categori
       </fieldset>
       <Slider label={`Max gold weight (${filters.purity})`} limit={goldLimit} step={0.5} value={filters.maxGold} format={grams} onChange={(maxGold) => change({ maxGold })} />
       <Slider label="Max diamond" limit={diamondLimit} step={0.05} value={filters.maxDiamond} format={carats} onChange={(maxDiamond) => change({ maxDiamond })} />
-      <button type="button" onClick={reset} className="link-underline">Reset all filters</button>
+      <button type="button" onClick={reset} className="link-underline justify-self-start pt-2">Reset all filters</button>
     </div>
   );
 }
@@ -191,13 +192,9 @@ function DesignCard({ design, purity, selected, onToggle, eager }: { design: Des
 }
 
 function SelectionPanel({ selected, toggle, onSubmit, reference }: { selected: Design[]; toggle: (id: string) => void; onSubmit: () => void; reference: string | null }) {
-  const sum = totals(selected);
   return (
     <>
-      <div className="flex items-baseline justify-between border-b border-ink pb-3">
-        <h2 className="text-lg uppercase">Your selection</h2>
-        <span className="font-light text-muted">{selected.length} {selected.length === 1 ? "design" : "designs"}</span>
-      </div>
+      <SelectionHeading title="Your selection" count={selected.length} />
       {reference && selected.length === 0 && (
         <p role="status" className="mt-4 bg-tile p-4">Thank you. Your selection was sent.<span className="mt-1 block font-light text-muted">Reference: {reference}</span></p>
       )}
@@ -205,22 +202,7 @@ function SelectionPanel({ selected, toggle, onSubmit, reference }: { selected: D
         !reference && <p className="py-8 font-light text-muted">Add designs to build your selection. It is saved on this device.</p>
       ) : (
         <>
-          <ul className="min-h-0 flex-1 overflow-y-auto">
-            {selected.map((d) => (
-              <li key={d.id} className="flex items-start justify-between gap-3 border-b border-line py-3">
-                <div className="min-w-0">
-                  <p>{d.code}</p>
-                  <p className="truncate font-light">{d.name}</p>
-                  <p className="text-sm font-light text-muted">{grams(d.gold["14K"])} · {carats(d.diamond)}</p>
-                </div>
-                <button type="button" aria-label={`Remove ${d.code}`} onClick={() => toggle(d.id)} className="p-1"><Icon name="close" size={16} /></button>
-              </li>
-            ))}
-          </ul>
-          <dl className="space-y-1 py-4">
-            <div className="flex justify-between"><dt>Total gold (14K)</dt><dd>{grams(sum["14K"])}</dd></div>
-            <div className="flex justify-between"><dt>Total diamond</dt><dd>{carats(sum.diamond)}</dd></div>
-          </dl>
+          <SelectionList selected={selected} onRemove={toggle} />
           <button type="button" onClick={onSubmit} className="btn-dark w-full">Submit selection</button>
           <p className="mt-2 text-center text-sm font-light text-muted">Saved on this device</p>
         </>
