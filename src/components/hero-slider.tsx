@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
@@ -12,8 +11,6 @@ export type HeroSlide = {
   phoneImage: string;
   title: string;
   text: string;
-  action: string;
-  href: string;
   /** Where the text sits on computers. Use "in-image" when the wide photo already contains it. Phones always show it. */
   textPosition: "left" | "right" | "in-image";
 };
@@ -81,7 +78,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
     >
       {slides.map((slide, i) => (
         <div key={slide.image} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== current} className={`absolute inset-0 ${animation(i)}`}>
-          <Link href={slide.href} draggable={false} className="group block h-full text-white">
+          <div className="h-full text-white">
             {/* On phones the photo ends higher up, so the text below doesn't cover the piece. */}
             <span className="absolute inset-x-0 bottom-[32%] top-0 lg:hidden">
               <Image src={slide.phoneImage} alt="" fill loading={i === 0 ? "eager" : "lazy"} sizes="(min-width: 1024px) 1px, 100vw" draggable={false} className="object-cover object-[50%_35%]" />
@@ -91,9 +88,8 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
             <span className={`absolute inset-x-0 bottom-14 px-6 text-center ${textPositions[slide.textPosition]}`}>
               <span className="block text-[28px] uppercase leading-tight tracking-normal lg:text-[clamp(28px,3vw,44px)]">{slide.title}</span>
               <span className="mt-1 block font-light lg:text-lg">{slide.text}</span>
-              <span className="mt-5 inline-block border border-white px-8 py-2.5 text-sm tracking-wider transition-colors duration-300 group-hover:bg-white group-hover:text-ink">{slide.action}</span>
             </span>
-          </Link>
+          </div>
         </div>
       ))}
 

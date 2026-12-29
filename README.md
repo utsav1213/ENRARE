@@ -1,30 +1,34 @@
 # ENRARE
 
-Jewellery storefront demo: Next.js, TypeScript and Tailwind.
+Public website and private B2B jewellery catalogue: Next.js, TypeScript, Tailwind and Supabase.
+
+- **Website** (`/`): one landing page to look at. Only Login opens another page.
+- **Private catalogue** (`/login`, `/p/<code>`, `/catalogue`): invited customers filter designs and submit a selection. There are no prices.
+- **Admin** (`/admin`): designs and folders, customers, submissions, PDFs.
 
 ## Run it
 
-```bash
-pnpm install
-pnpm dev
-```
+1. Create `.env.local` with `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET` (`openssl rand -hex 32`), `SITE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Never commit it.
+2. In a new Supabase project, run `supabase/001_setup.sql` once in the SQL Editor.
+3. `pnpm install`, then `pnpm dev`, and open http://localhost:3000.
 
-Then open http://localhost:3000.
+Optional sample designs and a demo customer:
+
+```bash
+node --env-file=.env.local --experimental-strip-types scripts/add-sample-data.mts
+```
 
 ## Where things are
 
-- `src/data/products.json`: demo products
-- `src/server/`: the only code that reads or writes data. Replace these functions when moving to Supabase.
-- `src/app/api/`: local API (`/api/products`, `/api/products/[slug]`, `/api/newsletter`)
-- `src/lib/listings.ts`: category and collection pages
-- `src/lib/navigation.ts`: phone menu and footer links
-- `public/placeholder/`: temporary images, see `CREDITS.md`
+- `src/server/`: the only code that reads or writes data. Every function checks who is asking.
+- `src/app/actions.ts`, `src/app/admin-actions.ts`: what the browser may call.
+- `src/app/(site)/page.tsx`: landing page banners and photos.
+- `public/placeholder/`: temporary images, see `CREDITS.md`.
 
-The bag and wishlist are stored in the visitor's browser. Newsletter sign-ups go to `.data/newsletter.jsonl`, which is not committed.
+## Before going live
 
-## Still to do
-
-- Supabase database and customer accounts
-- Admin area with image upload to Cloudflare
-- Checkout and payments
-- Real photography, product details, prices and page content
+- Set `SITE_URL` to the real `https` address: customer links use it.
+- Set a new `SESSION_SECRET` and an `ADMIN_PASSWORD` of at least 16 characters. Admin login stays off without one.
+- Delete the demo customer and sample designs.
+- Newsletter sign-ups are saved to the local file `.data/newsletter.jsonl`. Move them to Supabase.
+- Replace placeholder photos, and add a privacy policy (customer numbers and emails are stored).

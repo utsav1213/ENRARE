@@ -38,8 +38,7 @@ export function LoginForm({ mobile, welcome }: { mobile?: string; welcome?: stri
       </form>
 
       <p className="mt-6 border-t border-line pt-6 text-center font-light">
-        Access is by invitation only.{" "}
-        <Link href="/info/contact" className="underline underline-offset-4">Contact us</Link>
+        Access is by invitation only.
       </p>
       <p className="mt-2 text-center">
         <Link href="/admin/login" className="inline-block p-3 underline underline-offset-4">Admin login</Link>

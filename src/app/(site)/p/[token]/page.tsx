@@ -16,7 +16,7 @@ export default async function PrivateLinkPage({ params }: PageProps<"/p/[token]"
       <LoginFrame>
         <h1 className="text-[30px] leading-tight tracking-normal lg:text-[38px]">This link has ended</h1>
         <p className="mb-8 mt-2 font-light text-muted">Your access may have run out, or we may have sent you a newer link. Please check your latest WhatsApp message from us.</p>
-        <Link href="/info/contact" className="btn-dark w-full">Contact us</Link>
+        <Link href="/login" className="btn-dark w-full">Go to login</Link>
       </LoginFrame>
     );
   }

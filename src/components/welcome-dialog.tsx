@@ -38,7 +38,7 @@ export function WelcomeDialog() {
         <div className="contents md:block">
           <h2 id="welcome-title" className="text-lg uppercase md:border-b md:border-line md:pb-8 md:text-[26px]">Welcome to ENRARE</h2>
           <p className="md:mt-8 md:text-xl md:leading-snug">Discover diamond jewellery made to be worn every day and kept for a lifetime.</p>
-          <p className="order-1 font-light text-muted md:mt-6">This is a preview of our new website. Pieces, prices and photographs are placeholders.</p>
+          <p className="order-1 font-light text-muted md:mt-6">This is a preview of our new website. Some photographs and texts are placeholders.</p>
           <button type="button" onClick={() => ref.current?.close()} className="btn-dark order-2 mx-auto w-[250px] md:mt-12">Continue</button>
         </div>
         <Image src="/placeholder/scenes/white-lily.webp" alt="" width={432} height={420} className="aspect-square w-full object-cover max-md:max-h-[36dvh]" />
