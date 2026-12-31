@@ -3,18 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteSavedAction } from "@/app/actions";
-import { savedKey, useSelection } from "@/lib/selection-store";
+import type { ChosenDesign } from "@/lib/designs";
+import { savedKey, usePurities, useSelection } from "@/lib/selection-store";
 import { DeleteDialog, Dialog, outlineButton } from "./admin-ui";
 
 /** Puts a saved catalogue back into the selection, or deletes it. */
-export function SavedActions({ customerId, savedId, designIds }: { customerId: string; savedId: string; designIds: string[] }) {
+export function SavedActions({ customerId, savedId, chosen }: { customerId: string; savedId: string; chosen: ChosenDesign[] }) {
   const router = useRouter();
   const selection = useSelection(customerId);
+  const gold = usePurities(customerId);
   const editing = useSelection(savedKey(customerId));
   const [asking, setAsking] = useState<"replace" | "delete" | null>(null);
 
   const open = () => {
-    selection.save(designIds);
+    selection.save(chosen.map((c) => c.id));
+    gold.replace(chosen);
     editing.save([savedId]);
     router.push("/catalogue");
   };
@@ -22,7 +25,7 @@ export function SavedActions({ customerId, savedId, designIds }: { customerId: s
 
   return (
     <div className="grid grid-cols-2 gap-3 border-t border-line py-4 sm:flex">
-      <button type="button" disabled={designIds.length === 0} onClick={() => (unsaved ? setAsking("replace") : open())} className="btn-dark px-4 disabled:opacity-60">Continue</button>
+      <button type="button" disabled={chosen.length === 0} onClick={() => (unsaved ? setAsking("replace") : open())} className="btn-dark px-4 disabled:opacity-60">Continue</button>
       <button type="button" onClick={() => setAsking("delete")} className={outlineButton}>Delete</button>
       {asking === "replace" && (
         <Dialog title="Replace your selection?" busy={false} onClose={() => setAsking(null)}>

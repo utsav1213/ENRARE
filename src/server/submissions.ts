@@ -1,5 +1,5 @@
 import "server-only";
-import { totals } from "@/lib/designs";
+import { addGold, purities, type ChosenDesign, type Purity } from "@/lib/designs";
 import { submissionReference, type PastSelection, type Submission, type SubmissionSummary } from "@/lib/submissions";
 import { allowAttempt, requireAdmin, requireCustomer } from "./auth";
 import { db } from "./db";
@@ -8,16 +8,29 @@ import { isId, photoUrl } from "./designs";
 export type SubmitResult = { reference: string } | { error: string };
 type Item = { id: string; code: string; name: string; weight_9k: number; weight_14k: number; weight_18k: number; diamond_ct: number; categories: { name: string } };
 
+export const BAD_SELECTION = "Please select between 1 and 500 designs. If you did, refresh the page and try again.";
+
+/** Checks the designs and purities sent by the browser. Returns null if anything is wrong. */
+export function readChosen(input: unknown): Map<string, Purity> | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 500) return null;
+  const chosen = new Map<string, Purity>();
+  for (const item of input as (Partial<ChosenDesign> | null)[]) {
+    const purity = purities.find((p) => p === item?.purity);
+    if (!isId(item?.id) || !purity) return null;
+    chosen.set(item.id.toLowerCase(), purity);
+  }
+  return chosen;
+}
+
 /**
- * `input` comes from the browser, so only the ids are used. Weights come from our database.
+ * `input` comes from the browser, so only the ids and gold purities are used. Weights come from our database.
  * If it was a saved catalogue, `savedId` takes it out of the saved list.
  */
 export async function submitSelection(input: unknown, savedId: unknown): Promise<SubmitResult> {
   const customer = await requireCustomer();
-  if (!Array.isArray(input) || input.length === 0 || input.length > 500 || !input.every(isId)) {
-    return { error: "Please select between 1 and 500 designs." };
-  }
-  const ids = [...new Set(input.map((id: string) => id.toLowerCase()))];
+  const chosen = readChosen(input);
+  if (!chosen) return { error: BAD_SELECTION };
+  const ids = [...chosen.keys()];
   if (!(await allowAttempt(`submit:${customer.id}`, 20, 60))) return { error: "Too many submissions. Please try again in an hour." };
 
   const items: Item[] = [];
@@ -42,7 +55,7 @@ export async function submitSelection(input: unknown, savedId: unknown): Promise
       mobile: customer.mobile,
       items: items
         .sort((a, b) => a.code.localeCompare(b.code))
-        .map(({ categories, ...item }) => ({ ...item, category: categories.name })),
+        .map(({ categories, ...item }) => ({ ...item, category: categories.name, purity: chosen.get(item.id) })),
     })
     .select("number")
     .single<{ number: number }>();
@@ -55,8 +68,8 @@ export async function submitSelection(input: unknown, savedId: unknown): Promise
   return { reference: submissionReference(data.number) };
 }
 
-/** `id` is missing on the earliest submissions. */
-type SavedItem = Omit<Item, "categories" | "id"> & { id?: string; category: string };
+/** `id` and `purity` are missing on the earliest submissions. */
+type SavedItem = Omit<Item, "categories" | "id"> & { id?: string; purity?: Purity; category: string };
 type Row = { number: number; business_name: string; mobile: string; created_at: string; items: SavedItem[] };
 const COLUMNS = "number, business_name, mobile, created_at, items";
 const PAGE_SIZE = 50;
@@ -72,6 +85,13 @@ const about = (row: Row) => ({
   date: showDate(row.created_at),
 });
 const weights = (item: SavedItem) => ({ gold: { "9K": item.weight_9k, "14K": item.weight_14k, "18K": item.weight_18k }, diamond: item.diamond_ct });
+
+/** Older submissions have no purity: their lists always showed 14K. */
+const picked = (item: SavedItem) => {
+  const purity = item.purity ?? "14K";
+  return { purity, weight: weights(item).gold[purity] };
+};
+const summary = (items: SavedItem[]) => ({ gold: addGold(items.map(picked)), diamond: items.reduce((n, item) => n + item.diamond_ct, 0) });
 
 const designKey = (item: SavedItem) => item.id ?? `code:${item.code}`;
 
@@ -120,17 +140,14 @@ export async function getHistory(page: number): Promise<{ history: PastSelection
     hasOlder: data.length > HISTORY_PAGE_SIZE,
     history: rows.map((row) => {
       const { reference, date } = about(row);
-      const sum = totals(row.items.map(weights));
       return {
         reference,
         date,
-        gold14: sum["14K"],
-        diamond: sum.diamond,
+        ...summary(row.items),
         items: row.items.map((item, i) => {
           // Customers cannot open photos of hidden designs.
           const design = designs.get(designKey(item));
-          const { gold, diamond } = weights(item);
-          return { key: `${i}-${item.code}`, code: item.code, gold14: gold["14K"], diamond, photo: design?.active ? design.photo : null };
+          return { key: `${i}-${item.code}`, code: item.code, ...picked(item), diamond: item.diamond_ct, photo: design?.active ? design.photo : null };
         }),
       };
     }),
@@ -154,8 +171,7 @@ export async function getSubmissions(page: number): Promise<{ submissions: Submi
   return {
     hasOlder: data.length > PAGE_SIZE,
     submissions: data.slice(0, PAGE_SIZE).map((row) => {
-      const sum = totals(row.items.map(weights));
-      return { ...about(row), count: row.items.length, gold14: sum["14K"], diamond: sum.diamond };
+      return { ...about(row), count: row.items.length, ...summary(row.items) };
     }),
   };
 }
@@ -175,6 +191,7 @@ export async function getSubmission(number: string): Promise<Submission | null> 
       key: `${i}-${item.code}`,
       code: item.code,
       category: item.category,
+      purity: item.purity ?? null,
       ...weights(item),
       photo: designs.get(designKey(item))?.photo ?? null,
     })),

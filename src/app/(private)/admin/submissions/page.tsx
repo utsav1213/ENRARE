@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin-header";
 import { showMobile } from "@/lib/access";
-import { carats, grams } from "@/lib/designs";
+import { weightLine } from "@/lib/designs";
 import { getSubmissions } from "@/server/submissions";
 
 export const metadata: Metadata = { title: "Submissions", robots: { index: false, follow: false } };
@@ -30,7 +30,7 @@ export default async function SubmissionsPage({ searchParams }: PageProps<"/admi
                   </span>
                   <span className="sm:text-right">
                     <span className="block">{s.count} {s.count === 1 ? "design" : "designs"}</span>
-                    <span className="block font-light text-muted">{grams(s.gold14)} (14K) · {carats(s.diamond)}</span>
+                    <span className="block font-light text-muted">{weightLine(s.gold, s.diamond)}</span>
                   </span>
                 </Link>
               </li>

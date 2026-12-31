@@ -2,14 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useId, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { saveCatalogueAction, submitSelectionAction } from "@/app/actions";
-import { carats, goldTotals, grams, purities, totals, type Category, type Design, type Purity, type PurityOf } from "@/lib/designs";
-import { purityKey, savedKey, useSelection } from "@/lib/selection-store";
+import { carats, goldTotals, grams, totals, weightLine, type Category, type Design, type Purity, type PurityOf } from "@/lib/designs";
+import { savedKey, usePurities, useSelection } from "@/lib/selection-store";
 import { outlineButton, Problem, useChange } from "./admin-ui";
 import { Icon } from "./icons";
 import { PhotoViewer } from "./photo-viewer";
 import { SelectionHeading, SelectionList } from "./selection-list";
+import { PurityChoice, Weights } from "./weights";
 
 /** What just happened to the selection */
 type Done = { kind: "sent"; reference: string } | { kind: "saved" } | null;
@@ -25,8 +26,7 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
   const { ids, toggle: toggleId, save } = useSelection(customerId);
   const editing = useSelection(savedKey(customerId));
   const savedId = editing.ids[0] ?? null;
-  const added = useSelection(purityKey(customerId));
-  const purityOf: PurityOf = (id) => purities.find((p) => added.ids.includes(`${id}:${p}`)) ?? "14K";
+  const { purityOf, choose, replace } = usePurities(customerId);
   const [done, setDone] = useState<Done>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const panelRef = useRef<HTMLDialogElement>(null);
@@ -49,14 +49,13 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
     setDone(null);
     // An emptied selection starts afresh, so it must not overwrite the saved catalogue.
     if (ids.length === 1 && ids[0] === id) editing.save([]);
-    const others = added.ids.filter((entry) => !entry.startsWith(`${id}:`));
-    added.save(ids.includes(id) ? others : [...others, `${id}:${filters.purity}`]);
+    choose(id, ids.includes(id) ? null : filters.purity);
     toggleId(id);
   };
   const finish = (result: Done) => {
     save([]);
     editing.save([]);
-    added.save([]);
+    replace([]);
     setDone(result);
   };
   const askToSubmit = () => {
@@ -104,7 +103,7 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-line bg-white px-4 py-3 lg:hidden">
         <p className="text-sm leading-snug">
           {selected.length} selected
-          <span className="block font-light text-muted">{[...goldTotals(selected, purityOf).map((t) => `${t.purity} ${grams(t.weight)}`), carats(totals(selected).diamond)].join(" · ")}</span>
+          <span className="block font-light text-muted">{weightLine(goldTotals(selected, purityOf), totals(selected).diamond)}</span>
         </p>
         <button type="button" onClick={() => panelRef.current?.showModal()} className="btn-dark">View selection</button>
       </div>
@@ -115,7 +114,7 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
         </div>
       </dialog>
 
-      {viewing && <PhotoViewer designs={visible} startId={viewing} selectedIds={ids} onToggle={toggle} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoViewer designs={visible} startId={viewing} purity={filters.purity} selectedIds={ids} onToggle={toggle} onClose={() => setViewing(null)} />}
       <ConfirmDialog
         ref={confirmRef}
         selected={selected}
@@ -131,8 +130,6 @@ export function Catalogue({ customerId, categories, designs }: { customerId: str
 }
 
 function FilterPanel({ categories, designs, filters, change, reset }: { categories: Category[]; designs: Design[]; filters: Filters; change: (next: Partial<Filters>) => void; reset: () => void }) {
-  // The panel is on the page twice (phone and desktop), so each needs its own group.
-  const purityGroup = useId();
   const folders = [
     { id: null, name: "All", count: designs.length },
     ...categories.map((c) => ({ ...c, count: designs.filter((d) => d.category.id === c.id).length })),
@@ -154,17 +151,7 @@ function FilterPanel({ categories, designs, filters, change, reset }: { categori
           ))}
         </ul>
       </div>
-      <fieldset>
-        <legend className="mb-3 uppercase">Gold purity</legend>
-        <div className="grid grid-cols-3">
-          {purities.map((p) => (
-            <label key={p} className="-ml-px cursor-pointer border border-ink/30 py-2 text-center first:ml-0 has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
-              <input type="radio" name={purityGroup} value={p} checked={filters.purity === p} onChange={() => change({ purity: p, gold: anyWeight })} className="sr-only" />
-              {p}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <PurityChoice purity={filters.purity} onChange={(purity) => change({ purity, gold: anyWeight })} />
       <RangeSlider label={`Gold weight (${filters.purity})`} limit={goldLimit} step={0.5} range={filters.gold} format={grams} onChange={(gold) => change({ gold })} />
       <RangeSlider label="Diamond" limit={diamondLimit} step={0.05} range={filters.diamond} format={carats} onChange={(diamond) => change({ diamond })} />
       <button type="button" onClick={reset} className="link-underline justify-self-start pt-2">Reset all filters</button>
@@ -219,15 +206,10 @@ function DesignCard({ design, purity, selected, onToggle, onView, eager }: { des
           <span className="grid h-full place-items-center text-sm font-light text-muted">Photo coming soon</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-3 lg:p-4">
+      <div className="flex flex-1 flex-col p-2 sm:p-3 lg:p-4">
         <p className="text-sm font-light text-muted">{design.category.name}</p>
         <h2 className="mt-1 lg:text-lg">{design.code}</h2>
-        <dl className="mb-4 mt-3 space-y-1 border-t border-line pt-3 text-sm">
-          {purities.map((p) => (
-            <div key={p} className={`flex justify-between ${p === purity ? "" : "font-light text-muted"}`}><dt>{p} gold</dt><dd>{grams(design.gold[p])}</dd></div>
-          ))}
-          <div className="flex justify-between"><dt>Diamond</dt><dd>{carats(design.diamond)}</dd></div>
-        </dl>
+        <Weights design={design} purity={purity} className="mb-4 mt-3 border-t border-line pt-3" />
         <button type="button" aria-pressed={selected} aria-label={`Select ${design.code}`} onClick={onToggle} className="mt-auto border border-ink py-2.5 text-sm uppercase transition-colors hover:bg-ink hover:text-white aria-pressed:bg-ink aria-pressed:text-white">
           {selected ? "Remove" : "Add"}
         </button>
@@ -252,7 +234,7 @@ function SelectionPanel({ selected, savedId, purityOf, toggle, onSubmit, onSaved
       ) : (
         <>
           <SelectionList selected={selected} onRemove={toggle} purityOf={purityOf} />
-          <button type="button" disabled={pending} onClick={() => run(() => saveCatalogueAction(selected.map((d) => d.id), savedId))} className={`${outlineButton} mb-2 w-full`}>{pending ? "Saving…" : savedId ? "Save changes" : "Save for later"}</button>
+          <button type="button" disabled={pending} onClick={() => run(() => saveCatalogueAction(selected.map((d) => ({ id: d.id, purity: purityOf(d.id) })), savedId))} className={`${outlineButton} mb-2 w-full`}>{pending ? "Saving…" : savedId ? "Save changes" : "Save for later"}</button>
           <button type="button" disabled={pending} onClick={onSubmit} className="btn-dark w-full disabled:opacity-60">Submit selection</button>
           <Problem text={error} />
         </>
@@ -270,7 +252,7 @@ function ConfirmDialog({ ref, selected, savedId, purityOf, onSubmitted }: { ref:
     startTransition(async () => {
       setError(null);
       try {
-        const result = await submitSelectionAction(selected.map((d) => d.id), savedId);
+        const result = await submitSelectionAction(selected.map((d) => ({ id: d.id, purity: purityOf(d.id) })), savedId);
         if ("error" in result) return setError(result.error);
         ref.current?.close();
         onSubmitted(result.reference);

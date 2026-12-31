@@ -2,13 +2,14 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { carats, grams, purities, type Design } from "@/lib/designs";
+import type { Design, Purity } from "@/lib/designs";
 import { Icon } from "./icons";
+import { Weights } from "./weights";
 
 const arrow = "absolute top-1/2 grid size-12 -translate-y-1/2 place-items-center bg-white/90 transition-colors hover:bg-ink hover:text-white";
 
 /** One large photo at a time, with the details and the add button beside it (below it on phones). Buttons, arrow keys and swiping go to the next or previous design in the list. */
-export function PhotoViewer({ designs, startId, selectedIds, addLabel = "Add", onToggle, onClose }: { designs: Design[]; startId: string; selectedIds: string[]; addLabel?: string; onToggle: (id: string) => void; onClose: () => void }) {
+export function PhotoViewer({ designs, startId, purity, selectedIds, addLabel = "Add", onToggle, onClose }: { designs: Design[]; startId: string; purity: Purity; selectedIds: string[]; addLabel?: string; onToggle: (id: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const touchX = useRef<number | null>(null);
   const [slides] = useState(() => designs.filter((d) => d.photo));
@@ -76,12 +77,8 @@ export function PhotoViewer({ designs, startId, selectedIds, addLabel = "Add", o
                 {selected ? "Remove" : addLabel}
               </button>
             </div>
-            <dl className="mt-4 space-y-2 border-t border-line pt-4">
-              {[...purities.map((p) => [`${p} gold`, grams(design.gold[p])]), ["Diamond", carats(design.diamond)]].map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4"><dt className="font-light text-muted">{label}</dt><dd>{value}</dd></div>
-              ))}
-            </dl>
-          </div>
+          <Weights design={design} purity={purity} className="mt-4 border-t border-line pt-4" />
+        </div>
         </div>
       </div>
     </dialog>

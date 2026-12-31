@@ -23,7 +23,7 @@ export default async function SavedPage() {
         ) : (
           <CatalogueList
             label="Saved catalogues"
-            entries={saved.map((s) => ({ ...s, key: s.id, title: s.date, about: "Not submitted", actions: <SavedActions customerId={customer.id} savedId={s.id} designIds={s.items.map((d) => d.key)} /> }))}
+            entries={saved.map((s) => ({ ...s, key: s.id, title: s.date, about: "Not submitted", actions: <SavedActions customerId={customer.id} savedId={s.id} chosen={s.items.map((d) => ({ id: d.key, purity: d.purity }))} /> }))}
           />
         )}
       </main>

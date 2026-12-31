@@ -1,10 +1,10 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { carats, grams } from "@/lib/designs";
+import { weightLine, type GoldTotal } from "@/lib/designs";
 import type { ListedDesign } from "@/lib/submissions";
 import { Icon } from "./icons";
 
-export type CatalogueEntry = { key: string; title: string; about: string; gold14: number; diamond: number; items: ListedDesign[]; unavailable?: number; actions?: ReactNode };
+export type CatalogueEntry = { key: string; title: string; about: string; gold: GoldTotal[]; diamond: number; items: ListedDesign[]; unavailable?: number; actions?: ReactNode };
 
 /** Submitted or saved catalogues. Each one opens to show its designs. */
 export function CatalogueList({ label, entries }: { label: string; entries: CatalogueEntry[] }) {
@@ -17,7 +17,7 @@ export function CatalogueList({ label, entries }: { label: string; entries: Cata
               <span className="min-w-0">
                 <span className="block break-words text-lg">{entry.title}</span>
                 <span className="block font-light text-muted">{entry.about} · {entry.items.length} {entry.items.length === 1 ? "design" : "designs"}</span>
-                <span className="block font-light text-muted">{grams(entry.gold14)} (14K) · {carats(entry.diamond)}</span>
+                <span className="block font-light text-muted">{weightLine(entry.gold, entry.diamond)}</span>
               </span>
               <span className="transition-transform group-open:rotate-180"><Icon name="down" size={16} /></span>
             </summary>
@@ -30,7 +30,7 @@ export function CatalogueList({ label, entries }: { label: string; entries: Cata
                     </div>
                     <div className="min-w-0 flex-1">
                       <p>{item.code}</p>
-                      <p className="text-sm font-light text-muted">{grams(item.gold14)} · {carats(item.diamond)}</p>
+                      <p className="text-sm font-light text-muted">{weightLine([item], item.diamond)}</p>
                     </div>
                   </li>
                 ))}

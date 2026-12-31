@@ -4,13 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { deleteCategoryAction, deleteDesignAction, saveCategoryAction, saveDesignAction, setDesignHiddenAction } from "@/app/admin-actions";
-import { carats, grams, purities, totals, type AdminDesign, type Category } from "@/lib/designs";
-import { ADMIN_SELECTION, useSelection } from "@/lib/selection-store";
+import { goldTotals, totals, weightLine, type AdminDesign, type Category, type Purity } from "@/lib/designs";
+import { ADMIN_SELECTION, usePurities, useSelection } from "@/lib/selection-store";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Buttons, DeleteDialog, Dialog, inputClass, outlineButton, Problem, useChange } from "./admin-ui";
 import { Icon } from "./icons";
 import { PhotoViewer } from "./photo-viewer";
 import { SelectionHeading, SelectionList } from "./selection-list";
+import { PurityChoice, Weights } from "./weights";
 
 type Open =
   | { kind: "category"; category: Category | null }
@@ -24,7 +25,13 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
-  const { ids, toggle, save } = useSelection(ADMIN_SELECTION);
+  const { ids, toggle: toggleId, save } = useSelection(ADMIN_SELECTION);
+  const { purityOf, choose, replace } = usePurities(ADMIN_SELECTION);
+  const [purity, setPurity] = useState<Purity>("14K");
+  const toggle = (id: string) => {
+    choose(id, ids.includes(id) ? null : purity);
+    toggleId(id);
+  };
   const selected = ids.flatMap((id) => designs.find((d) => d.id === id) ?? []);
   const [viewing, setViewing] = useState<string | null>(null);
   const panelRef = useRef<HTMLDialogElement>(null);
@@ -43,9 +50,9 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
         <p className="py-8 font-light text-muted">Use “Add to PDF” on the designs you want in the PDF.</p>
       ) : (
         <>
-          <SelectionList selected={selected} onRemove={toggle} />
+          <SelectionList selected={selected} onRemove={toggle} purityOf={purityOf} />
           <Link href="/admin/pdf" className="btn-dark w-full">Generate PDF</Link>
-          <button type="button" onClick={() => save([])} className="mt-1 self-center p-3 underline underline-offset-4">Remove all</button>
+          <button type="button" onClick={() => { save([]); replace([]); }} className="mt-1 self-center p-3 underline underline-offset-4">Remove all</button>
         </>
       )}
     </>
@@ -89,12 +96,14 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
           </label>
         </div>
 
+        <div className="mb-5 sm:max-w-60"><PurityChoice purity={purity} onChange={setPurity} /></div>
+
         {visible.length === 0 ? (
           <p className="bg-tile px-4 py-24 text-center font-light">{text ? "No designs match your search." : "No designs here yet."}</p>
         ) : (
           <ul aria-label="Designs" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
             {visible.map((d) => (
-              <DesignCard key={d.id} design={d} onView={() => setViewing(d.id)} selected={ids.includes(d.id)} onToggle={() => toggle(d.id)} onEdit={() => setOpen({ kind: "design", design: d })} onDelete={() => setOpen({ kind: "delete-design", design: d })} />
+              <DesignCard key={d.id} design={d} purity={purity} onView={() => setViewing(d.id)} selected={ids.includes(d.id)} onToggle={() => toggle(d.id)} onEdit={() => setOpen({ kind: "design", design: d })} onDelete={() => setOpen({ kind: "delete-design", design: d })} />
             ))}
           </ul>
         )}
@@ -106,7 +115,7 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-line bg-white px-4 py-3 lg:hidden">
         <p className="text-sm leading-snug">
           {selected.length} in PDF
-          <span className="block font-light text-muted">{grams(totals(selected)["14K"])} · {carats(totals(selected).diamond)}</span>
+          <span className="block font-light text-muted">{weightLine(goldTotals(selected, purityOf), totals(selected).diamond)}</span>
         </p>
         <button type="button" onClick={() => panelRef.current?.showModal()} className="btn-dark">View PDF list</button>
       </div>
@@ -117,7 +126,7 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
         </div>
       </dialog>
 
-      {viewing && <PhotoViewer designs={visible} startId={viewing} selectedIds={ids} addLabel="Add to PDF" onToggle={toggle} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoViewer designs={visible} startId={viewing} purity={purity} selectedIds={ids} addLabel="Add to PDF" onToggle={toggle} onClose={() => setViewing(null)} />}
       {open?.kind === "category" && <CategoryDialog category={open.category} onClose={close} />}
       {open?.kind === "design" && <DesignDialog design={open.design} categories={categories} folder={current?.id} onClose={close} />}
       {open?.kind === "delete-category" && (
@@ -141,7 +150,7 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
   );
 }
 
-function DesignCard({ design, selected, onToggle, onView, onEdit, onDelete }: { design: AdminDesign; onView: () => void; selected: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
+function DesignCard({ design, purity, selected, onToggle, onView, onEdit, onDelete }: { design: AdminDesign; purity: Purity; onView: () => void; selected: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
   const { pending, error, run } = useChange();
   return (
     <li className={`flex flex-col bg-tile outline-1 -outline-offset-1 ${selected ? "outline-ink" : "outline-transparent"}`}>
@@ -154,16 +163,13 @@ function DesignCard({ design, selected, onToggle, onView, onEdit, onDelete }: { 
           <span className="grid h-full place-items-center text-sm font-light text-muted">No photo yet</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-3">
+      <div className="flex flex-1 flex-col p-2 sm:p-3">
         <p className="flex items-baseline justify-between gap-2">
           <span className="lg:text-lg">{design.code}</span>
           {design.hidden && <span className="bg-ink px-2 text-sm text-white">Hidden</span>}
         </p>
         <p className="text-sm font-light text-muted">{design.category.name}</p>
-        <dl className="mb-3 mt-3 space-y-1 border-t border-line pt-3 text-sm font-light">
-          {purities.map((p) => <div key={p} className="flex justify-between"><dt>{p} gold</dt><dd>{grams(design.gold[p])}</dd></div>)}
-          <div className="flex justify-between"><dt>Diamond</dt><dd>{carats(design.diamond)}</dd></div>
-        </dl>
+        <Weights design={design} purity={purity} className="mb-3 mt-3 border-t border-line pt-3" />
         <button type="button" aria-pressed={selected} aria-label={`Add ${design.code} to PDF`} onClick={onToggle} className="mb-1 mt-auto border border-ink py-2.5 text-sm uppercase transition-colors hover:bg-ink hover:text-white aria-pressed:bg-ink aria-pressed:text-white">
           {selected ? "Remove" : "Add to PDF"}
         </button>

@@ -1,5 +1,6 @@
 import { carats, grams, purities, totals } from "@/lib/designs";
-import type { SubmittedItem } from "@/lib/submissions";
+import { Weights } from "./weights";
+import { isChosen, submittedGold, type SubmittedItem } from "@/lib/submissions";
 
 /** Opens the print window once every photo is ready. A photo still loading would be missing from the PDF. */
 export async function printSheet(sheet: HTMLElement | null) {
@@ -45,11 +46,7 @@ export function PdfCards({ designs, details }: { designs: Card[]; details: strin
                       <div className="px-[3mm] py-[2mm] text-[11px] leading-[1.35]">
                         <p className="font-light text-muted">{d.category}</p>
                         <p className="text-[15px] leading-tight">{d.code}</p>
-                        <dl className="mt-[1.5mm] border-t border-line pt-[1.5mm]">
-                          {[...purities.map((p) => [`${p} gold`, grams(d.gold[p])]), ["Diamond", carats(d.diamond)]].map(([label, value]) => (
-                            <div key={label} className="flex justify-between"><dt className="font-light text-muted">{label}</dt><dd>{value}</dd></div>
-                          ))}
-                        </dl>
+                        <Weights design={d} className="mt-[1.5mm] border-t border-line pt-[1.5mm]" />
                       </div>
                     </div>
                   ))}
@@ -65,7 +62,7 @@ export function PdfCards({ designs, details }: { designs: Card[]; details: strin
 
 /** The list used for the PDF of a customer's submission. */
 export function PdfTable({ rows, title, details }: { rows: SubmittedItem[]; title: string; details: string[] }) {
-  const sum = totals(rows);
+  const gold = submittedGold(rows);
   return (
     <>
       <PdfHeading count={rows.length} title={title} details={details} />
@@ -94,15 +91,15 @@ export function PdfTable({ rows, title, details }: { rows: SubmittedItem[]; titl
               </td>
               <td className="py-2 pr-3"><span className="text-[15px]">{d.code}</span></td>
               <td className="py-2 pr-3 font-light">{d.category}</td>
-              {purities.map((p) => <td key={p} className="whitespace-nowrap py-2 pl-2 text-right">{grams(d.gold[p])}</td>)}
+              {purities.map((p) => <td key={p} className="whitespace-nowrap py-2 pl-2 text-right">{isChosen(d, p) ? grams(d.gold[p]) : "–"}</td>)}
               <td className="whitespace-nowrap py-2 pl-2 text-right">{carats(d.diamond)}</td>
             </tr>
           ))}
           <tr className="break-inside-avoid">
             <td className="py-4" />
             <td colSpan={2} className="py-4 uppercase">Total</td>
-            {purities.map((p) => <td key={p} className="whitespace-nowrap py-4 pl-2 text-right">{grams(sum[p])}</td>)}
-            <td className="whitespace-nowrap py-4 pl-2 text-right">{carats(sum.diamond)}</td>
+            {purities.map((p) => <td key={p} className="whitespace-nowrap py-4 pl-2 text-right">{gold.some((g) => g.purity === p) ? grams(gold.find((g) => g.purity === p)!.weight) : "–"}</td>)}
+            <td className="whitespace-nowrap py-4 pl-2 text-right">{carats(totals(rows).diamond)}</td>
           </tr>
         </tbody>
       </table>

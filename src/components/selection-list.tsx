@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { useRef } from "react";
-import { carats, goldTotals, grams, purities, totals, type Design, type PurityOf } from "@/lib/designs";
+import { carats, goldTotals, grams, totals, type Design, type PurityOf } from "@/lib/designs";
 import { Icon } from "./icons";
+import { Weights } from "./weights";
 
 export function SelectionHeading({ title, count }: { title: string; count: number }) {
   return (
@@ -62,12 +63,9 @@ function SelectionPreview({ selected, onRemove, purityOf }: { selected: Design[]
                 <div className="relative aspect-square">
                   {d.photo ? <Image src={d.photo} alt={`Design ${d.code}`} fill unoptimized className="object-cover mix-blend-multiply" /> : <span className="grid h-full place-items-center text-sm font-light text-muted">No photo yet</span>}
                 </div>
-                <div className="flex flex-1 flex-col p-3 lg:p-4">
+                <div className="flex flex-1 flex-col p-2 sm:p-3 lg:p-4">
                   <h3 className="lg:text-lg">{d.code}</h3>
-                  <dl className="mb-4 mt-3 space-y-1 border-t border-line pt-3 text-sm">
-                    {purities.map((p) => <div key={p} className={`flex justify-between ${p === purityOf(d.id) ? "" : "font-light text-muted"}`}><dt>{p} gold</dt><dd>{grams(d.gold[p])}</dd></div>)}
-                    <div className="flex justify-between"><dt>Diamond</dt><dd>{carats(d.diamond)}</dd></div>
-                  </dl>
+                  <Weights design={d} purity={purityOf(d.id)} className="mb-4 mt-3 border-t border-line pt-3" />
                   <button type="button" aria-label={`Remove ${d.code} from the selection`} onClick={() => onRemove(d.id)} className="mt-auto border border-ink bg-white py-2.5 text-sm uppercase transition-colors hover:bg-ink hover:text-white">Remove</button>
                 </div>
               </li>

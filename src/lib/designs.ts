@@ -25,11 +25,19 @@ export function totals(designs: Pick<Design, "gold" | "diamond">[]) {
 }
 
 export type PurityOf = (id: string) => Purity;
+/** A design chosen in one gold purity */
+export type ChosenDesign = { id: string; purity: Purity };
+export type GoldTotal = { purity: Purity; weight: number };
 
 /** Different golds are never added together: one total for each purity that was chosen. */
-export function goldTotals(designs: Pick<Design, "id" | "gold">[], purityOf: PurityOf): { purity: Purity; weight: number }[] {
+export function addGold(chosen: GoldTotal[]): GoldTotal[] {
   return purities.flatMap((purity) => {
-    const chosen = designs.filter((d) => purityOf(d.id) === purity);
-    return chosen.length === 0 ? [] : { purity, weight: chosen.reduce((n, d) => n + d.gold[purity], 0) };
+    const same = chosen.filter((c) => c.purity === purity);
+    return same.length === 0 ? [] : { purity, weight: same.reduce((n, c) => n + c.weight, 0) };
   });
 }
+
+export const goldTotals = (designs: Pick<Design, "id" | "gold">[], purityOf: PurityOf) => addGold(designs.map((d) => ({ purity: purityOf(d.id), weight: d.gold[purityOf(d.id)] })));
+
+/** For one line of text: "9K 24.50 g · 18K 11.55 g · 7.25 ct" */
+export const weightLine = (gold: GoldTotal[], diamond: number) => [...gold.map((g) => `${g.purity} ${grams(g.weight)}`), carats(diamond)].join(" · ");

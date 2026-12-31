@@ -7,6 +7,7 @@ import { AdminHeader } from "@/components/admin-header";
 import { PrintSubmission } from "@/components/print-submission";
 import { showMobile } from "@/lib/access";
 import { carats, grams, purities, totals } from "@/lib/designs";
+import { isChosen, submittedGold } from "@/lib/submissions";
 import { getSubmission } from "@/server/submissions";
 
 const load = cache(getSubmission);
@@ -21,8 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SubmissionPage({ params }: Props) {
   const submission = await load((await params).number);
   if (!submission) notFound();
-  const sum = totals(submission.items);
-  const boxes = [...purities.map((p) => [`${p} gold`, grams(sum[p])]), ["Diamond", carats(sum.diamond)]];
+  const boxes = [...submittedGold(submission.items).map((g) => [`${g.purity} gold`, grams(g.weight)]), ["diamond", carats(totals(submission.items).diamond)]];
 
   return (
     <>
@@ -54,9 +54,10 @@ export default async function SubmissionPage({ params }: Props) {
                   <div className="min-w-0">
                     <p>{item.code}</p>
                     <p className="text-sm font-light text-muted">{item.category}</p>
+                    {item.purity && <p className="mt-1 inline-block bg-ink px-2 text-sm text-white">{item.purity} gold</p>}
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-sm sm:grid-cols-4 sm:text-right">
-                    {[...purities.map((p) => [p, grams(item.gold[p])]), ["Diamond", carats(item.diamond)]].map(([label, value]) => (
+                  <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-sm sm:flex sm:gap-x-8 sm:text-right">
+                    {[...purities.filter((p) => isChosen(item, p)).map((p) => [p, grams(item.gold[p])]), ["Diamond", carats(item.diamond)]].map(([label, value]) => (
                       <div key={label} className="flex gap-2 whitespace-nowrap sm:block"><dt className="font-light text-muted">{label}</dt><dd>{value}</dd></div>
                     ))}
                   </dl>

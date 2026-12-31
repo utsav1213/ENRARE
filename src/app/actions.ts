@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ChosenDesign } from "@/lib/designs";
 import { loginCustomer, logoutCustomer } from "@/server/auth";
 import { deleteSaved, saveCatalogue } from "@/server/saved";
 import { submitSelection, type SubmitResult } from "@/server/submissions";
@@ -25,12 +26,12 @@ export async function logoutAction() {
   redirect("/login");
 }
 
-export async function submitSelectionAction(ids: string[], savedId: string | null): Promise<SubmitResult> {
-  return submitSelection(ids, savedId);
+export async function submitSelectionAction(chosen: ChosenDesign[], savedId: string | null): Promise<SubmitResult> {
+  return submitSelection(chosen, savedId);
 }
 
-export async function saveCatalogueAction(ids: string[], savedId: string | null) {
-  return saveCatalogue(ids, savedId);
+export async function saveCatalogueAction(chosen: ChosenDesign[], savedId: string | null) {
+  return saveCatalogue(chosen, savedId);
 }
 
 export async function deleteSavedAction(id: string) {
