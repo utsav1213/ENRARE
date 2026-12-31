@@ -1,7 +1,9 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { loginCustomer, logoutCustomer } from "@/server/auth";
+import { deleteSaved, saveCatalogue } from "@/server/saved";
 import { submitSelection, type SubmitResult } from "@/server/submissions";
 
 const text = (form: FormData, name: string) => {
@@ -9,12 +11,12 @@ const text = (form: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-export type LoginState = { error: string; mobile: string } | null;
+export type LoginState = { error: string; login: string } | null;
 
 export async function loginAction(_previous: LoginState, form: FormData): Promise<LoginState> {
-  const mobile = text(form, "mobile").slice(0, 30);
-  const error = await loginCustomer(mobile, text(form, "password").trim());
-  if (error) return { error, mobile };
+  const login = text(form, "login").slice(0, 30);
+  const error = await loginCustomer(login, text(form, "password").trim());
+  if (error) return { error, login };
   redirect("/catalogue");
 }
 
@@ -23,6 +25,16 @@ export async function logoutAction() {
   redirect("/login");
 }
 
-export async function submitSelectionAction(ids: string[]): Promise<SubmitResult> {
-  return submitSelection(ids);
+export async function submitSelectionAction(ids: string[], savedId: string | null): Promise<SubmitResult> {
+  return submitSelection(ids, savedId);
+}
+
+export async function saveCatalogueAction(ids: string[], savedId: string | null) {
+  return saveCatalogue(ids, savedId);
+}
+
+export async function deleteSavedAction(id: string) {
+  const problem = await deleteSaved(id);
+  if (!problem) refresh();
+  return problem;
 }

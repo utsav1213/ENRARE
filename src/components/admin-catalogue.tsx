@@ -9,6 +9,7 @@ import { ADMIN_SELECTION, useSelection } from "@/lib/selection-store";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Buttons, DeleteDialog, Dialog, inputClass, outlineButton, Problem, useChange } from "./admin-ui";
 import { Icon } from "./icons";
+import { PhotoViewer } from "./photo-viewer";
 import { SelectionHeading, SelectionList } from "./selection-list";
 
 type Open =
@@ -25,13 +26,14 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
   const close = () => setOpen(null);
   const { ids, toggle, save } = useSelection(ADMIN_SELECTION);
   const selected = ids.flatMap((id) => designs.find((d) => d.id === id) ?? []);
+  const [viewing, setViewing] = useState<string | null>(null);
   const panelRef = useRef<HTMLDialogElement>(null);
 
   const current = categories.find((c) => c.id === folder) ?? null;
   const count = (id: string) => designs.filter((d) => d.category.id === id).length;
   const text = search.trim().toLowerCase();
   const visible = designs.filter(
-    (d) => (!current || d.category.id === current.id) && (!text || d.code.toLowerCase().includes(text) || d.name.toLowerCase().includes(text)),
+    (d) => (!current || d.category.id === current.id) && (!text || d.code.toLowerCase().includes(text)),
   );
 
   const pdfPanel = (
@@ -82,8 +84,8 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
           </div>
           <label className="flex w-full items-center gap-2 border-b border-ink/40 focus-within:border-ink sm:w-60">
             <Icon name="search" size={18} />
-            <span className="sr-only">Search by item code or name</span>
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item code" maxLength={60} className="w-full py-2 outline-none" />
+            <span className="sr-only">Search by design number</span>
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search design number" maxLength={60} className="w-full py-2 outline-none" />
           </label>
         </div>
 
@@ -92,7 +94,7 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
         ) : (
           <ul aria-label="Designs" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
             {visible.map((d) => (
-              <DesignCard key={d.id} design={d} selected={ids.includes(d.id)} onToggle={() => toggle(d.id)} onEdit={() => setOpen({ kind: "design", design: d })} onDelete={() => setOpen({ kind: "delete-design", design: d })} />
+              <DesignCard key={d.id} design={d} onView={() => setViewing(d.id)} selected={ids.includes(d.id)} onToggle={() => toggle(d.id)} onEdit={() => setOpen({ kind: "design", design: d })} onDelete={() => setOpen({ kind: "delete-design", design: d })} />
             ))}
           </ul>
         )}
@@ -115,6 +117,7 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
         </div>
       </dialog>
 
+      {viewing && <PhotoViewer designs={visible} startId={viewing} selectedIds={ids} addLabel="Add to PDF" onToggle={toggle} onClose={() => setViewing(null)} />}
       {open?.kind === "category" && <CategoryDialog category={open.category} onClose={close} />}
       {open?.kind === "design" && <DesignDialog design={open.design} categories={categories} folder={current?.id} onClose={close} />}
       {open?.kind === "delete-category" && (
@@ -138,13 +141,15 @@ export function AdminCatalogue({ categories, designs }: { categories: Category[]
   );
 }
 
-function DesignCard({ design, selected, onToggle, onEdit, onDelete }: { design: AdminDesign; selected: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
+function DesignCard({ design, selected, onToggle, onView, onEdit, onDelete }: { design: AdminDesign; onView: () => void; selected: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
   const { pending, error, run } = useChange();
   return (
     <li className={`flex flex-col bg-tile outline-1 -outline-offset-1 ${selected ? "outline-ink" : "outline-transparent"}`}>
       <div className={`relative aspect-square ${design.hidden ? "opacity-40" : ""}`}>
         {design.photo ? (
-          <Image src={design.photo} alt={design.name} fill unoptimized className="object-cover mix-blend-multiply" />
+          <button type="button" aria-label={`Large photo of ${design.code}`} onClick={onView} className="absolute inset-0 cursor-zoom-in">
+            <Image src={design.photo} alt="" fill unoptimized className="object-cover mix-blend-multiply" />
+          </button>
         ) : (
           <span className="grid h-full place-items-center text-sm font-light text-muted">No photo yet</span>
         )}
@@ -154,7 +159,6 @@ function DesignCard({ design, selected, onToggle, onEdit, onDelete }: { design: 
           <span className="lg:text-lg">{design.code}</span>
           {design.hidden && <span className="bg-ink px-2 text-sm text-white">Hidden</span>}
         </p>
-        <p className="font-light">{design.name}</p>
         <p className="text-sm font-light text-muted">{design.category.name}</p>
         <dl className="mb-3 mt-3 space-y-1 border-t border-line pt-3 text-sm font-light">
           {purities.map((p) => <div key={p} className="flex justify-between"><dt>{p} gold</dt><dd>{grams(design.gold[p])}</dd></div>)}
@@ -242,7 +246,7 @@ function DesignDialog({ design, categories, folder, onClose }: { design: AdminDe
         </div>
         <div className="grid grid-cols-2 gap-4">
           <label className="block">
-            Item code
+            Design number
             <input required name="code" maxLength={20} autoCapitalize="characters" defaultValue={design?.code} placeholder="LR-209" className={`${inputClass} uppercase placeholder:normal-case`} />
           </label>
           <label className="block">
@@ -253,10 +257,6 @@ function DesignDialog({ design, categories, folder, onClose }: { design: AdminDe
             </select>
           </label>
         </div>
-        <label className="block">
-          Name
-          <input required name="name" maxLength={100} defaultValue={design?.name} className={inputClass} />
-        </label>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {([["w9", "9K (g)", design?.gold["9K"]], ["w14", "14K (g)", design?.gold["14K"]], ["w18", "18K (g)", design?.gold["18K"]], ["diamond", "Diamond (ct)", design?.diamond]] as const).map(([name, label, value]) => (
             <label key={name} className="block min-w-0">

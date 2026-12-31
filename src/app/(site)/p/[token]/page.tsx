@@ -23,7 +23,7 @@ export default async function PrivateLinkPage({ params }: PageProps<"/p/[token]"
   if (loggedIn?.id === customer.id) redirect("/catalogue");
   return (
     <LoginFrame>
-      <LoginForm mobile={customer.mobile} welcome={`${customer.businessName} · ${customer.timeLeft === "Lifetime" ? "Lifetime access" : customer.timeLeft}`} />
+      <LoginForm login={customer.mobile} welcome={`${customer.businessName} · ${customer.timeLeft === "Lifetime" ? "Lifetime access" : customer.timeLeft}`} />
     </LoginFrame>
   );
 }

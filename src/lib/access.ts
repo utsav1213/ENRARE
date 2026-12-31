@@ -1,7 +1,7 @@
-export type AdminCustomer = { id: string; businessName: string; mobile: string; active: boolean; lifetime: boolean; timeLeft: string };
+export type AdminCustomer = { id: string; businessName: string; loginId: string; mobile: string; active: boolean; lifetime: boolean; timeLeft: string };
 
 /** Shown once, straight after it is created: the password cannot be looked up later. */
-export type NewAccess = { businessName: string; mobile: string; password: string; link: string; access: string };
+export type NewAccess = { businessName: string; loginId: string; mobile: string; password: string; link: string; access: string };
 
 export function timeLeft(expiresAt: string | null): string {
   if (!expiresAt) return "Lifetime";
@@ -28,11 +28,12 @@ export function whatsAppMessage(a: NewAccess) {
     `Hello ${a.businessName}! Your private ENRARE jewellery catalogue is ready.`,
     "",
     `Link: ${a.link}`,
+    `Login ID: ${a.loginId}`,
     `Mobile number: ${a.mobile}`,
     `Password: ${a.password}`,
     `Access: ${a.access}`,
     "",
-    "Open the link, enter your password, choose your designs and submit your selection. Please keep this message private.",
+    "Open the link and enter your password. You can log in with your login ID or your mobile number. Then choose your designs and submit your selection. Please keep this message private.",
   ].join("\n");
 }
 

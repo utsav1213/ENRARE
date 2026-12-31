@@ -53,7 +53,6 @@ export default async function SubmissionPage({ params }: Props) {
                 <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0">
                     <p>{item.code}</p>
-                    <p className="font-light">{item.name}</p>
                     <p className="text-sm font-light text-muted">{item.category}</p>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-sm sm:grid-cols-4 sm:text-right">

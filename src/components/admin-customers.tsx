@@ -19,7 +19,7 @@ export function AdminCustomers({ customers }: { customers: AdminCustomer[] }) {
   const send = (access: NewAccess) => setOpen({ kind: "send", access });
   const text = search.trim().toLowerCase();
   const digits = text.replace(/\D/g, "");
-  const visible = customers.filter((c) => !text || c.businessName.toLowerCase().includes(text) || (digits !== "" && c.mobile.includes(digits)));
+  const visible = customers.filter((c) => !text || c.businessName.toLowerCase().includes(text) || c.loginId.toLowerCase().includes(text) || (digits !== "" && c.mobile.includes(digits)));
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-10 lg:py-8">
@@ -29,8 +29,8 @@ export function AdminCustomers({ customers }: { customers: AdminCustomer[] }) {
       </div>
       <label className="mb-6 flex w-full items-center gap-2 border-b border-ink/40 focus-within:border-ink sm:w-72">
         <Icon name="search" size={18} />
-        <span className="sr-only">Search by name or mobile number</span>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or mobile" maxLength={60} className="w-full py-2 outline-none" />
+        <span className="sr-only">Search by name, login ID or mobile number</span>
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID or mobile" maxLength={60} className="w-full py-2 outline-none" />
       </label>
 
       {visible.length === 0 ? (
@@ -64,7 +64,7 @@ function CustomerRow({ customer, onOpen }: { customer: AdminCustomer; onOpen: (k
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0">
           <h2 className="break-words text-lg">{customer.businessName}</h2>
-          <p className="font-light text-muted">{showMobile(customer.mobile)}</p>
+          <p className="font-light text-muted">{customer.loginId} · {showMobile(customer.mobile)}</p>
         </div>
         <p className="flex items-center gap-3">
           {customer.active && <span className="font-light">{customer.lifetime ? "Lifetime access" : customer.timeLeft}</span>}
@@ -132,7 +132,7 @@ function NewCustomerDialog({ onCreated, onClose }: { onCreated: (access: NewAcce
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           run(async () => {
-            const result = await createCustomerAction(String(form.get("name")), String(form.get("mobile")), readTime(form));
+            const result = await createCustomerAction(String(form.get("name")), String(form.get("loginId")), String(form.get("mobile")), readTime(form));
             if ("error" in result) return result.error;
             onCreated(result);
             return null;
@@ -142,6 +142,11 @@ function NewCustomerDialog({ onCreated, onClose }: { onCreated: (access: NewAcce
         <label className="block">
           Business name
           <input required name="name" maxLength={120} autoComplete="off" className={inputClass} />
+        </label>
+        <label className="block">
+          Login ID (optional)
+          <input name="loginId" maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} className={`${inputClass} uppercase`} />
+          <span className="mt-1 block text-sm font-light text-muted">Letters and numbers. Leave it empty and we make one.</span>
         </label>
         <label className="block">
           WhatsApp mobile number

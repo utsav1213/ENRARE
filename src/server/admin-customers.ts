@@ -1,13 +1,13 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { accessUntil, timeLeft, type AdminCustomer, type NewAccess } from "@/lib/access";
-import { cleanMobile, hasAccess, hashLink, requireAdmin, unlockLogin, type Access } from "./auth";
+import { cleanLoginId, cleanMobile, hasAccess, hashLink, isLoginId, requireAdmin, unlockLogin, type Access } from "./auth";
 import { db, setting } from "./db";
 import { isId } from "./designs";
 import { hashPassword, newPassword } from "./password";
 
 type Result = string | null;
-type Row = Access & { id: string; business_name: string; mobile: string };
+type Row = Access & { id: string; business_name: string; login_id: string; mobile: string };
 const DUPLICATE = "23505";
 const GONE = "This customer no longer exists. Please refresh the page.";
 const MAX_MINUTES = 5 * 366 * 24 * 60;
@@ -20,7 +20,7 @@ export async function getCustomers(): Promise<AdminCustomer[]> {
   for (;;) {
     const { data, error } = await db
       .from("customers")
-      .select("id, business_name, mobile, expires_at, revoked_at")
+      .select("id, business_name, login_id, mobile, expires_at, revoked_at")
       .order("created_at", { ascending: false })
       .order("id")
       .range(rows.length, rows.length + size - 1)
@@ -32,6 +32,7 @@ export async function getCustomers(): Promise<AdminCustomer[]> {
   return rows.map((row) => ({
     id: row.id,
     businessName: row.business_name,
+    loginId: row.login_id,
     mobile: row.mobile,
     active: hasAccess(row),
     lifetime: !row.expires_at,
@@ -56,20 +57,30 @@ async function newLogin() {
   };
 }
 
-export async function createCustomer(nameInput: unknown, mobileInput: unknown, minutes: unknown): Promise<NewAccess | { error: string }> {
+/** Without a login ID, the database makes one. */
+export async function createCustomer(nameInput: unknown, loginIdInput: unknown, mobileInput: unknown, minutes: unknown): Promise<NewAccess | { error: string }> {
   await requireAdmin();
   const business_name = typeof nameInput === "string" ? nameInput.trim().replace(/\s+/g, " ") : "";
+  const loginId = typeof loginIdInput === "string" ? cleanLoginId(loginIdInput) : "";
   const mobile = typeof mobileInput === "string" ? cleanMobile(mobileInput) : "";
   const expires_at = endTime(minutes);
   if (!business_name || business_name.length > 120) return { error: "Please enter a business name of up to 120 characters." };
+  if (loginId && !isLoginId(loginId)) return { error: "Please use 4 to 20 letters and numbers for the login ID, with at least one letter." };
   if (!/^\d{10,15}$/.test(mobile)) return { error: "Please enter a 10-digit mobile number. For other countries, include the country code." };
   if (expires_at === undefined) return { error: BAD_TIME };
 
   const login = await newLogin();
-  const { error } = await db.from("customers").insert({ business_name, mobile, expires_at, ...login.columns });
+  const { data, error } = await db
+    .from("customers")
+    .insert({ business_name, mobile, expires_at, ...(loginId && { login_id: loginId }), ...login.columns })
+    .select("login_id")
+    .single<{ login_id: string }>();
+  if (error?.code === DUPLICATE && error.message.includes("login_id")) {
+    return { error: loginId ? "Another customer already uses this login ID. Please choose a different one." : "Could not make a login ID. Please try again." };
+  }
   if (error?.code === DUPLICATE) return { error: "This mobile number already has access. Find it in the list to change it." };
   if (error) throw new Error(`Could not add the customer: ${error.message}`);
-  return { businessName: business_name, mobile, access: accessUntil(expires_at), ...login.shown };
+  return { businessName: business_name, loginId: data.login_id, mobile, access: accessUntil(expires_at), ...login.shown };
 }
 
 const endSessions = async (id: string) => {
@@ -85,7 +96,7 @@ const endSessions = async (id: string) => {
 export async function resetPassword(id: unknown, minutes: unknown): Promise<NewAccess | { error: string }> {
   await requireAdmin();
   if (!isId(id)) return { error: GONE };
-  const { data: customer, error: findError } = await db.from("customers").select("business_name, mobile, expires_at, revoked_at").eq("id", id).maybeSingle<Row>();
+  const { data: customer, error: findError } = await db.from("customers").select("business_name, login_id, mobile, expires_at, revoked_at").eq("id", id).maybeSingle<Row>();
   if (findError) throw new Error(`Could not find the customer: ${findError.message}`);
   if (!customer) return { error: GONE };
   const expires_at = hasAccess(customer) ? customer.expires_at : endTime(minutes);
@@ -95,7 +106,7 @@ export async function resetPassword(id: unknown, minutes: unknown): Promise<NewA
   const problem = await change(id, { ...login.columns, expires_at, revoked_at: null });
   if (problem) return { error: problem };
   await Promise.all([endSessions(id), unlockLogin(customer.mobile)]);
-  return { businessName: customer.business_name, mobile: customer.mobile, access: accessUntil(expires_at), ...login.shown };
+  return { businessName: customer.business_name, loginId: customer.login_id, mobile: customer.mobile, access: accessUntil(expires_at), ...login.shown };
 }
 
 async function change(id: string, columns: { expires_at: string | null; revoked_at: null; password_hash?: string; link_hash?: string }): Promise<Result> {

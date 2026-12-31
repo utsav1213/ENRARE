@@ -70,13 +70,11 @@ export async function saveDesign(form: FormData): Promise<Result> {
   await requireAdmin();
   const id = field(form, "id");
   const code = field(form, "code").toUpperCase();
-  const name = field(form, "name").replace(/\s+/g, " ");
   const category_id = field(form, "category");
   const [w9, w14, w18, diamond] = ["w9", "w14", "w18", "diamond"].map((key) => field(form, key));
 
   if (id && !isId(id)) return "This design no longer exists.";
-  if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(code)) return "The item code can use letters, numbers and dashes, like LR-209.";
-  if (!name || name.length > 100) return "Please enter a name of up to 100 characters.";
+  if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(code)) return "The design number can use letters, numbers and dashes, like LR-209.";
   if (!isId(category_id)) return "Please choose a folder.";
   if (![w9, w14, w18].every((w) => /^\d{1,5}(\.\d{1,2})?$/.test(w) && Number(w) > 0)) return "Each gold weight must be more than 0, with up to 2 decimals.";
   if (!/^\d{1,4}(\.\d{1,2})?$/.test(diamond)) return "The diamond weight must be a number with up to 2 decimals. Use 0 for none.";
@@ -100,15 +98,15 @@ export async function saveDesign(form: FormData): Promise<Result> {
   }
 
   const row = {
-    code, name, category_id,
+    code, category_id,
     weight_9k: Number(w9), weight_14k: Number(w14), weight_18k: Number(w18), diamond_ct: Number(diamond),
     updated_at: new Date().toISOString(),
     ...(newPhoto && { image_path: newPhoto }),
   };
-  const { error } = id ? await db.from("designs").update(row).eq("id", id) : await db.from("designs").insert(row);
+  const { error } = id ? await db.from("designs").update(row).eq("id", id) : await db.from("designs").insert({ ...row, name: code }); // The name is required by the database but never shown.
   if (error) {
     await removePhoto(newPhoto);
-    if (error.code === DUPLICATE) return `The item code ${code} is already used.`;
+    if (error.code === DUPLICATE) return `The design number ${code} is already used.`;
     if (error.code === STILL_LINKED) return "This folder no longer exists. Please choose another.";
     throw new Error(`Could not save the design: ${error.message}`);
   }

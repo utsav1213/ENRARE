@@ -9,6 +9,10 @@ const listeners = new Set<() => void>();
 const keyFor = (owner: string) => `enrare-selection:${owner}`;
 /** The designs the admin is collecting for a PDF. */
 export const ADMIN_SELECTION = "admin-pdf";
+/** Remembers the gold purity each design was added with, as "id:9K". */
+export const purityKey = (customerId: string) => `${customerId}:purity`;
+/** Remembers which saved catalogue the customer is changing, so saving updates it. */
+export const savedKey = (customerId: string) => `${customerId}:saved`;
 
 function read(key: string): string[] {
   const known = cache.get(key);

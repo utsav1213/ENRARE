@@ -5,6 +5,7 @@ const pages = [
   { key: "catalogue", label: "Catalogue", href: "/admin" },
   { key: "customers", label: "Customers", href: "/admin/customers" },
   { key: "submissions", label: "Submissions", href: "/admin/submissions" },
+  { key: "saved", label: "Saved", href: "/admin/saved" },
 ] as const;
 
 export function AdminHeader({ current }: { current: (typeof pages)[number]["key"] }) {
@@ -14,7 +15,7 @@ export function AdminHeader({ current }: { current: (typeof pages)[number]["key"
         <span className="block font-logo text-[23px] font-medium leading-none tracking-[0.12em] lg:text-[34px]">ENRARE</span>
         <span className="mt-1.5 block text-[10px] leading-none tracking-[0.5em]">ADMIN</span>
       </p>
-      <nav aria-label="Admin" className="flex gap-6 max-sm:order-last max-sm:w-full sm:mr-auto">
+      <nav aria-label="Admin" className="flex gap-6 max-sm:justify-between max-sm:gap-3 max-sm:order-last max-sm:w-full sm:mr-auto">
         {pages.map((p) => (
           <Link key={p.key} href={p.href} aria-current={p.key === current ? "page" : undefined} className="border-b border-transparent py-2 aria-[current=page]:border-ink">{p.label}</Link>
         ))}

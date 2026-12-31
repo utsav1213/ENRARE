@@ -9,7 +9,7 @@ Public website and private B2B jewellery catalogue: Next.js, TypeScript, Tailwin
 ## Run it
 
 1. Create `.env.local` with `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET` (`openssl rand -hex 32`), `SITE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Never commit it.
-2. In a new Supabase project, run `supabase/001_setup.sql` once in the SQL Editor.
+2. In a new Supabase project, run `supabase/001_setup.sql` then `supabase/002_login_id.sql`, then `supabase/003_saved_catalogues.sql`, once each, in the SQL Editor.
 3. `pnpm install`, then `pnpm dev`, and open http://localhost:3000.
 
 Optional sample designs and a demo customer:

@@ -7,7 +7,7 @@ import { loginAction } from "@/app/actions";
 const inputClass = "mt-1.5 w-full border border-ink/40 px-4 py-3 outline-none focus:border-ink";
 
 /** Customers cannot sign up: the admin creates every account. */
-export function LoginForm({ mobile, welcome }: { mobile?: string; welcome?: string }) {
+export function LoginForm({ login, welcome }: { login?: string; welcome?: string }) {
   const [state, action, pending] = useActionState(loginAction, null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -21,8 +21,8 @@ export function LoginForm({ mobile, welcome }: { mobile?: string; welcome?: stri
 
       <form action={action} className="space-y-5">
         <label className="block">
-          Mobile number
-          <input required type="tel" name="mobile" autoComplete="username" maxLength={30} defaultValue={state?.mobile ?? mobile} className={inputClass} />
+          Login ID or mobile number
+          <input required type="text" name="login" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={30} defaultValue={state?.login ?? login} className={inputClass} />
         </label>
         <div>
           <div className="flex items-baseline justify-between">

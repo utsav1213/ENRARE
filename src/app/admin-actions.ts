@@ -48,8 +48,8 @@ export async function deleteDesignAction(id: string) {
   return thenRefresh(catalogue.deleteDesign(id));
 }
 
-export async function createCustomerAction(name: string, mobile: string, minutes: number | null) {
-  const result = await customers.createCustomer(name, mobile, minutes);
+export async function createCustomerAction(name: string, loginId: string, mobile: string, minutes: number | null) {
+  const result = await customers.createCustomer(name, loginId, mobile, minutes);
   if (!("error" in result)) refresh();
   return result;
 }

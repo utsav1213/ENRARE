@@ -1,6 +1,6 @@
 import "server-only";
 import { totals } from "@/lib/designs";
-import { submissionReference, type Submission, type SubmissionSummary } from "@/lib/submissions";
+import { submissionReference, type PastSelection, type Submission, type SubmissionSummary } from "@/lib/submissions";
 import { allowAttempt, requireAdmin, requireCustomer } from "./auth";
 import { db } from "./db";
 import { isId, photoUrl } from "./designs";
@@ -8,8 +8,11 @@ import { isId, photoUrl } from "./designs";
 export type SubmitResult = { reference: string } | { error: string };
 type Item = { id: string; code: string; name: string; weight_9k: number; weight_14k: number; weight_18k: number; diamond_ct: number; categories: { name: string } };
 
-/** `input` comes from the browser, so only the ids are used. Weights come from our database. */
-export async function submitSelection(input: unknown): Promise<SubmitResult> {
+/**
+ * `input` comes from the browser, so only the ids are used. Weights come from our database.
+ * If it was a saved catalogue, `savedId` takes it out of the saved list.
+ */
+export async function submitSelection(input: unknown, savedId: unknown): Promise<SubmitResult> {
   const customer = await requireCustomer();
   if (!Array.isArray(input) || input.length === 0 || input.length > 500 || !input.every(isId)) {
     return { error: "Please select between 1 and 500 designs." };
@@ -44,25 +47,97 @@ export async function submitSelection(input: unknown): Promise<SubmitResult> {
     .select("number")
     .single<{ number: number }>();
   if (error) throw new Error(`Could not save the submission: ${error.message}`);
+  if (isId(savedId)) {
+    const removed = await db.from("saved_catalogues").delete().eq("id", savedId).eq("customer_id", customer.id);
+    // The submission itself is safe, so this is not worth an error for the customer.
+    if (removed.error) console.error(`Could not remove the saved catalogue: ${removed.error.message}`);
+  }
   return { reference: submissionReference(data.number) };
 }
-
-// Admin -----------------------------------------------------------------------
 
 /** `id` is missing on the earliest submissions. */
 type SavedItem = Omit<Item, "categories" | "id"> & { id?: string; category: string };
 type Row = { number: number; business_name: string; mobile: string; created_at: string; items: SavedItem[] };
 const COLUMNS = "number, business_name, mobile, created_at, items";
 const PAGE_SIZE = 50;
+const HISTORY_PAGE_SIZE = 20;
+
+export const showDate = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short", hour12: true }).format(new Date(iso));
 
 const about = (row: Row) => ({
   number: row.number,
   reference: submissionReference(row.number),
   businessName: row.business_name,
   mobile: row.mobile,
-  date: new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short", hour12: true }).format(new Date(row.created_at)),
+  date: showDate(row.created_at),
 });
 const weights = (item: SavedItem) => ({ gold: { "9K": item.weight_9k, "14K": item.weight_14k, "18K": item.weight_18k }, diamond: item.diamond_ct });
+
+const designKey = (item: SavedItem) => item.id ?? `code:${item.code}`;
+
+/** Today's version of submitted designs, found by `designKey`. Deleted designs are missing. */
+async function findDesigns(items: SavedItem[]) {
+  const ids = [...new Set(items.flatMap((item) => item.id ?? []))];
+  const codes = [...new Set(items.flatMap((item) => (item.id ? [] : item.code)))];
+  const found = new Map<string, { active: boolean; photo: string | null }>();
+  const load = async (column: "id" | "code", values: string[]) => {
+    const { data, error } = await db.from("designs").select("id, code, image_path, updated_at, is_active").in(column, values);
+    if (error) throw new Error(`Could not load the submitted designs: ${error.message}`);
+    for (const d of data) found.set(column === "id" ? d.id : `code:${d.code}`, { active: d.is_active, photo: photoUrl(d) });
+  };
+  // In groups, because very long requests are refused.
+  const groups = (values: string[]) => Array.from({ length: Math.ceil(values.length / 100) }, (_, i) => values.slice(i * 100, i * 100 + 100));
+  await Promise.all([...groups(ids).map((g) => load("id", g)), ...groups(codes).map((g) => load("code", g))]);
+  return found;
+}
+
+/** How many selections the logged-in customer has submitted. */
+export async function countHistory(): Promise<number> {
+  const customer = await requireCustomer();
+  const { count, error } = await db.from("submissions").select("number", { count: "exact", head: true }).eq("mobile", customer.mobile);
+  if (error) throw new Error(`Could not count the submissions: ${error.message}`);
+  return count ?? 0;
+}
+
+/**
+ * The logged-in customer's own past selections, newest first. They are found by
+ * mobile number, so a customer who was deleted and added again keeps them.
+ */
+export async function getHistory(page: number): Promise<{ history: PastSelection[]; hasOlder: boolean }> {
+  const customer = await requireCustomer();
+  const start = (page - 1) * HISTORY_PAGE_SIZE;
+  const { data, error } = await db
+    .from("submissions")
+    .select(COLUMNS)
+    .eq("mobile", customer.mobile)
+    .order("number", { ascending: false })
+    .range(start, start + HISTORY_PAGE_SIZE)
+    .overrideTypes<Row[], { merge: false }>();
+  if (error) throw new Error(`Could not load the history: ${error.message}`);
+  const rows = data.slice(0, HISTORY_PAGE_SIZE);
+  const designs = await findDesigns(rows.flatMap((row) => row.items));
+  return {
+    hasOlder: data.length > HISTORY_PAGE_SIZE,
+    history: rows.map((row) => {
+      const { reference, date } = about(row);
+      const sum = totals(row.items.map(weights));
+      return {
+        reference,
+        date,
+        gold14: sum["14K"],
+        diamond: sum.diamond,
+        items: row.items.map((item, i) => {
+          // Customers cannot open photos of hidden designs.
+          const design = designs.get(designKey(item));
+          const { gold, diamond } = weights(item);
+          return { key: `${i}-${item.code}`, code: item.code, gold14: gold["14K"], diamond, photo: design?.active ? design.photo : null };
+        }),
+      };
+    }),
+  };
+}
+
+// Admin -----------------------------------------------------------------------
 
 /** Newest first, a page at a time. */
 export async function getSubmissions(page: number): Promise<{ submissions: SubmissionSummary[]; hasOlder: boolean }> {
@@ -92,28 +167,16 @@ export async function getSubmission(number: string): Promise<Submission | null> 
   if (error) throw new Error(`Could not load the submission: ${error.message}`);
   if (!data) return null;
 
-  // Weights and names are the saved copy. Photos come from the design, if it still exists.
-  const photos = new Map<string, string | null>();
-  for (let i = 0; i < data.items.length; i += 100) {
-    const codes = data.items.slice(i, i + 100).map((item) => item.code);
-    const ids = data.items.slice(i, i + 100).flatMap((item) => item.id ?? []);
-    const [byCode, byId] = await Promise.all([
-      db.from("designs").select("id, code, image_path, updated_at").in("code", codes),
-      db.from("designs").select("id, code, image_path, updated_at").in("id", ids),
-    ]);
-    if (byCode.error || byId.error) throw new Error("Could not load the photos of this submission");
-    for (const d of byCode.data) photos.set(`code:${d.code}`, photoUrl(d));
-    for (const d of byId.data) photos.set(d.id, photoUrl(d));
-  }
+  // Weights are the saved copy. Photos come from the design, if it still exists.
+  const designs = await findDesigns(data.items);
   return {
     ...about(data),
     items: data.items.map((item, i) => ({
       key: `${i}-${item.code}`,
       code: item.code,
-      name: item.name,
       category: item.category,
       ...weights(item),
-      photo: photos.get(item.id ?? `code:${item.code}`) ?? null,
+      photo: designs.get(designKey(item))?.photo ?? null,
     })),
   };
 }

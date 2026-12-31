@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const isId = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
 type Row = {
-  id: string; code: string; name: string; weight_9k: number; weight_14k: number; weight_18k: number;
+  id: string; code: string; weight_9k: number; weight_14k: number; weight_18k: number;
   diamond_ct: number; image_path: string | null; updated_at: string; is_active: boolean; categories: Category;
 };
 
@@ -20,7 +20,6 @@ export const photoUrl = (row: Pick<Row, "id" | "image_path" | "updated_at">) => 
 const toDesign = (row: Row): Design => ({
   id: row.id,
   code: row.code,
-  name: row.name,
   category: row.categories,
   gold: { "9K": row.weight_9k, "14K": row.weight_14k, "18K": row.weight_18k },
   diamond: row.diamond_ct,
@@ -54,7 +53,7 @@ async function loadDesigns({ hidden }: { hidden: boolean }): Promise<Row[]> {
   for (;;) {
     const { data, error } = await db
       .from("designs")
-      .select("id, code, name, weight_9k, weight_14k, weight_18k, diamond_ct, image_path, updated_at, is_active, categories (id, name)")
+      .select("id, code, weight_9k, weight_14k, weight_18k, diamond_ct, image_path, updated_at, is_active, categories (id, name)")
       .in("is_active", hidden ? [true, false] : [true])
       .order("code")
       .range(rows.length, rows.length + size - 1)
@@ -66,7 +65,7 @@ async function loadDesigns({ hidden }: { hidden: boolean }): Promise<Row[]> {
 }
 
 /** Photos sit in a private folder and are only passed on to logged-in customers and the admin. */
-export async function getDesignPhoto(id: string, small: boolean): Promise<{ status: 401 | 404 } | { status: 200; photo: Blob }> {
+export async function getDesignPhoto(id: string, size: number | null): Promise<{ status: 401 | 404 } | { status: 200; photo: Blob }> {
   const admin = await isAdmin();
   if (!admin && !(await getCustomer())) return { status: 401 };
   if (!isId(id)) return { status: 404 };
@@ -75,8 +74,8 @@ export async function getDesignPhoto(id: string, small: boolean): Promise<{ stat
   if (!data?.image_path) return { status: 404 };
   const file = await db.storage.from(BUCKET).download(data.image_path);
   if (file.error || !PHOTO_TYPES.includes(file.data.type)) return { status: 404 };
-  if (!small) return { status: 200, photo: file.data };
+  if (!size) return { status: 200, photo: file.data };
   // Full-size photos would make a PDF with many designs too big to send.
-  const resized = await sharp(await file.data.arrayBuffer()).resize(500, 500, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 85 }).toBuffer();
+  const resized = await sharp(await file.data.arrayBuffer()).resize(size, size, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 85 }).toBuffer();
   return { status: 200, photo: new Blob([new Uint8Array(resized)], { type: "image/jpeg" }) };
 }

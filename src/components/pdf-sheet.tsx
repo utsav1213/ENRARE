@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { AdminDesign } from "@/lib/designs";
 import { ADMIN_SELECTION, useSelection } from "@/lib/selection-store";
-import { PdfTable, printSheet } from "./pdf-table";
+import { PdfCards, printSheet } from "./pdf-table";
 
 /** A page laid out for A4. The browser's print window saves it as a PDF. */
 export function PdfSheet({ designs, date }: { designs: AdminDesign[]; date: string }) {
@@ -31,8 +31,8 @@ export function PdfSheet({ designs, date }: { designs: AdminDesign[]; date: stri
         <p className="px-4 py-24 text-center font-light print:hidden">Nothing selected yet. Use “Add to PDF” on the designs you want.</p>
       ) : (
         <div className="overflow-x-auto bg-tile py-6 print:overflow-visible print:bg-white print:py-0">
-          <div ref={sheet} className="mx-auto w-[210mm] bg-white px-[14mm] print:w-auto">
-            <PdfTable rows={selected.map((d) => ({ ...d, key: d.id, category: d.category.name }))} details={[date]} />
+          <div ref={sheet} className="mx-auto w-[210mm] bg-white px-[20mm] print:w-auto">
+            <PdfCards designs={selected.map((d) => ({ ...d, category: d.category.name }))} details={[date]} />
           </div>
         </div>
       )}
