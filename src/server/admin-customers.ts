@@ -48,8 +48,15 @@ function endTime(minutes: unknown): string | null | undefined {
 }
 const BAD_TIME = "Please choose between 5 minutes and 5 years, or lifetime access.";
 
-async function newLogin() {
-  const password = newPassword();
+/**
+ * For testing: the password is the last 5 digits of the mobile number, so anyone
+ * who knows the number can log in. Set this to false before real customers use
+ * the site, then give each customer a new password.
+ */
+const EASY_PASSWORDS: boolean = true;
+
+async function newLogin(mobile: string) {
+  const password = EASY_PASSWORDS ? mobile.slice(-5) : newPassword();
   const code = randomBytes(24).toString("hex"); // Letters and numbers only: chat apps can cut a link at a dash.
   return {
     columns: { password_hash: await hashPassword(password), link_hash: hashLink(code) },
@@ -69,7 +76,7 @@ export async function createCustomer(nameInput: unknown, loginIdInput: unknown, 
   if (!/^\d{10,15}$/.test(mobile)) return { error: "Please enter a 10-digit mobile number. For other countries, include the country code." };
   if (expires_at === undefined) return { error: BAD_TIME };
 
-  const login = await newLogin();
+  const login = await newLogin(mobile);
   const { data, error } = await db
     .from("customers")
     .insert({ business_name, mobile, expires_at, ...(loginId && { login_id: loginId }), ...login.columns })
@@ -102,7 +109,7 @@ export async function resetPassword(id: unknown, minutes: unknown): Promise<NewA
   const expires_at = hasAccess(customer) ? customer.expires_at : endTime(minutes);
   if (expires_at === undefined) return { error: `Their access has ended. ${BAD_TIME}` };
 
-  const login = await newLogin();
+  const login = await newLogin(customer.mobile);
   const problem = await change(id, { ...login.columns, expires_at, revoked_at: null });
   if (problem) return { error: problem };
   await Promise.all([endSessions(id), unlockLogin(customer.mobile)]);

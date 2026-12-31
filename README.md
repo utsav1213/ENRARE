@@ -29,5 +29,6 @@ node --env-file=.env.local --experimental-strip-types scripts/add-sample-data.mt
 
 - Set `SITE_URL` to the real `https` address: customer links use it.
 - Set a new `SESSION_SECRET` and an `ADMIN_PASSWORD` of at least 16 characters. Admin login stays off without one.
+- Set `EASY_PASSWORDS` to `false` in `src/server/admin-customers.ts`, then give every customer a new password. Until then, anyone who knows a mobile number can log in.
 - Delete the demo customer and sample designs.
 - Replace placeholder photos, and add a privacy policy (customer names and mobile numbers are stored).
