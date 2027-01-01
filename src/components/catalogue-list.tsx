@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { weightLine, type GoldTotal } from "@/lib/designs";
+import { carats, grams, weightLine, type GoldTotal } from "@/lib/designs";
 import type { ListedDesign } from "@/lib/submissions";
 import { Icon } from "./icons";
 
@@ -30,7 +30,7 @@ export function CatalogueList({ label, entries }: { label: string; entries: Cata
                     </div>
                     <div className="min-w-0 flex-1">
                       <p>{item.code}</p>
-                      <p className="text-sm font-light text-muted">{weightLine([item], item.diamond)}</p>
+                      <p className="text-sm"><span className="font-bold">{item.purity} {grams(item.weight)}</span> · {carats(item.diamond)}</p>
                     </div>
                   </li>
                 ))}

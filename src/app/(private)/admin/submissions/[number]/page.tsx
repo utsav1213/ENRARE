@@ -7,7 +7,7 @@ import { AdminHeader } from "@/components/admin-header";
 import { PrintSubmission } from "@/components/print-submission";
 import { showMobile } from "@/lib/access";
 import { carats, grams, purities, totals } from "@/lib/designs";
-import { isChosen, submittedGold } from "@/lib/submissions";
+import { submittedGold } from "@/lib/submissions";
 import { getSubmission } from "@/server/submissions";
 
 const load = cache(getSubmission);
@@ -40,7 +40,7 @@ export default async function SubmissionPage({ params }: Props) {
         <div className="print:hidden">
           <dl className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {boxes.map(([label, value]) => (
-              <div key={label} className="bg-tile p-4"><dt className="text-sm font-light text-muted">Total {label}</dt><dd className="mt-1 text-lg">{value}</dd></div>
+              <div key={label} className="bg-tile p-4"><dt className="text-sm font-light text-muted">Total {label}</dt><dd className="mt-1 text-lg font-bold">{value}</dd></div>
             ))}
           </dl>
           <h2 className="border-b border-ink pb-3 text-lg uppercase">{submission.items.length} {submission.items.length === 1 ? "design" : "designs"}</h2>
@@ -54,12 +54,20 @@ export default async function SubmissionPage({ params }: Props) {
                   <div className="min-w-0">
                     <p>{item.code}</p>
                     <p className="text-sm font-light text-muted">{item.category}</p>
-                    {item.purity && <p className="mt-1 inline-block bg-ink px-2 text-sm text-white">{item.purity} gold</p>}
+                    {!item.purity && <p className="text-sm font-light text-muted">Gold type not recorded</p>}
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-sm sm:flex sm:gap-x-8 sm:text-right">
-                    {[...purities.filter((p) => isChosen(item, p)).map((p) => [p, grams(item.gold[p])]), ["Diamond", carats(item.diamond)]].map(([label, value]) => (
-                      <div key={label} className="flex gap-2 whitespace-nowrap sm:block"><dt className="font-light text-muted">{label}</dt><dd>{value}</dd></div>
-                    ))}
+                  {/* The gold the customer chose stands out. The other two are only for reference. */}
+                  <dl className="flex flex-wrap gap-1 text-sm sm:text-base">
+                    {purities.map((p) => {
+                      const chosen = item.purity === p;
+                      return (
+                        <div key={p} className={`whitespace-nowrap px-2 py-1.5 sm:px-3 ${chosen ? "bg-ink font-bold text-white" : item.purity ? "font-light text-muted/70" : ""}`}>
+                          <dt>{p}{chosen && <span className="sr-only"> (chosen)</span>}</dt>
+                          <dd>{grams(item.gold[p])}</dd>
+                        </div>
+                      );
+                    })}
+                    <div className="whitespace-nowrap px-2 py-1.5 font-bold sm:px-3"><dt>Diamond</dt><dd>{carats(item.diamond)}</dd></div>
                   </dl>
                 </div>
               </li>

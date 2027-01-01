@@ -20,9 +20,12 @@ export function AdminHeader({ current }: { current: (typeof pages)[number]["key"
           <Link key={p.key} href={p.href} aria-current={p.key === current ? "page" : undefined} className="border-b border-transparent py-2 aria-[current=page]:border-ink">{p.label}</Link>
         ))}
       </nav>
-      <form action={adminLogoutAction}>
-        <button type="submit" className="py-2 underline underline-offset-4">Log out</button>
-      </form>
+      <div className="flex items-center gap-5 whitespace-nowrap">
+        <Link href="/" className="py-2 underline underline-offset-4">Home</Link>
+        <form action={adminLogoutAction}>
+          <button type="submit" className="py-2 underline underline-offset-4">Log out</button>
+        </form>
+      </div>
     </header>
   );
 }

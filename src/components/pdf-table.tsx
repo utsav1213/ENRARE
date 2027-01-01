@@ -91,11 +91,11 @@ export function PdfTable({ rows, title, details }: { rows: SubmittedItem[]; titl
               </td>
               <td className="py-2 pr-3"><span className="text-[15px]">{d.code}</span></td>
               <td className="py-2 pr-3 font-light">{d.category}</td>
-              {purities.map((p) => <td key={p} className="whitespace-nowrap py-2 pl-2 text-right">{isChosen(d, p) ? grams(d.gold[p]) : "–"}</td>)}
-              <td className="whitespace-nowrap py-2 pl-2 text-right">{carats(d.diamond)}</td>
+              {purities.map((p) => <td key={p} className={`whitespace-nowrap py-2 pl-2 text-right ${d.purity === p ? "font-bold" : ""}`}>{isChosen(d, p) ? grams(d.gold[p]) : "–"}</td>)}
+              <td className={`whitespace-nowrap py-2 pl-2 text-right ${d.purity ? "font-bold" : ""}`}>{carats(d.diamond)}</td>
             </tr>
           ))}
-          <tr className="break-inside-avoid">
+          <tr className="break-inside-avoid font-bold">
             <td className="py-4" />
             <td colSpan={2} className="py-4 uppercase">Total</td>
             {purities.map((p) => <td key={p} className="whitespace-nowrap py-4 pl-2 text-right">{gold.some((g) => g.purity === p) ? grams(gold.find((g) => g.purity === p)!.weight) : "–"}</td>)}
